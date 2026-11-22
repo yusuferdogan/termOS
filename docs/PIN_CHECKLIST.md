@@ -21,6 +21,13 @@ okunmuştur; `fpga/quartus/pins.tcl` buradaki değerleri kullanır.
 - **Quartus:** Aşama 1 tasarımı EP4CE10E22C8 için hatasız derlendi; `tools/check_pins.py`
   yerleştirilen 9 portun hepsini `pins.tcl`'deki bacakta buldu. nCEO ayarı ayrı
   bir denemeyle sınandı: ayar yokken Fitter PIN_101 için hata veriyor, varken geçiyor.
+- ⚠️ **Şema bu kartla birebir aynı değil (2026-11-22):** kartta 8 haneli 7 segment
+  gösterge ve "K1 / nConfig" etiketli bir buton var; şemada gösterge 4 haneli ve
+  böyle bir buton yok. Aşağıdaki pinlerin her biri donanımda ayrı ayrı sınanana
+  kadar "şemadan okundu" sayılır. **Donanımda çalıştığı görülenler:** `clk_50m` (23)
+  ve `led` (84): LED 1 Hz yanıp söndü.
+- **K1 / nConfig butonu:** FPGA'yı flash'tan yeniden yapılandırır; JTAG ile yüklenen
+  tasarım silinir, fabrika demosu geri gelir. Reset butonu DEĞİLDİR.
 - **Donanımda doğrulanmadı.** Şemanın bu kart revizyonuna ait olduğu ve YZ'nin
   rakamları doğru okuduğu, ilk kez Aşama 1'de (monitörde görüntü) sınanacak.
   Kullanıcının tablodaki pinleri şemayla bir kez gözden geçirmesi önerilir.

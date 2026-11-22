@@ -86,3 +86,9 @@ evet yükle
 led yanıp sonuyordu reset e basında su an hep yanıyor; buzzer da tam susmadı tiz bir ses geliyor
 ~~~~
 
+## #015 — 2026-11-22 16:01:51 (oturum 0d869941)
+
+~~~~text
+buzzer hala ötüyor kırmızı bir led sadece yanıyor 7 segment göstergede 7654 3210 yazıyor. K1 buttonuna basmıştım yanında nConfig de yazıyor. Evet sanırım aynı led ama emin degilim
+~~~~
+
