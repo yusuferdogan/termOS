@@ -74,3 +74,9 @@ aşama 1'e başlayalım
 Vga kablosu bulamadım; yarın alırım. istersen önce işletim sistemini yazalım
 ~~~~
 
+## #013 — 2026-11-22 15:57:29 (oturum 0d869941)
+
+~~~~text
+evet yükle
+~~~~
+
