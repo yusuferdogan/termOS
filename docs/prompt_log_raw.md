@@ -104,3 +104,9 @@ led yanıp sönüyor, tiz ses hala var RST tuşu yok ama DEV-CLR , DEV-OE yazan 
 Hayır buzzer sürekli ötüyor. 2. bip yok kesintisiz tiz bir buzzer sesi var. 3. Evet 4. led sürekli yanıyor 5. flash yapıyor yanıp sönüyor. ayrıca masasüstüne fgga.jpg isimli bir resim koydum kartın üstten çekimi
 ~~~~
 
+## #018 — 2026-11-22 16:13:54 (oturum 0d869941)
+
+~~~~text
+led yanarken susmuyor ama sesi azalıyor.
+~~~~
+
