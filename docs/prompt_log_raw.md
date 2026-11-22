@@ -92,3 +92,9 @@ led yanıp sonuyordu reset e basında su an hep yanıyor; buzzer da tam susmadı
 buzzer hala ötüyor kırmızı bir led sadece yanıyor 7 segment göstergede 7654 3210 yazıyor. K1 buttonuna basmıştım yanında nConfig de yazıyor. Evet sanırım aynı led ama emin degilim
 ~~~~
 
+## #016 — 2026-11-22 16:03:58 (oturum 0d869941)
+
+~~~~text
+led yanıp sönüyor, tiz ses hala var RST tuşu yok ama DEV-CLR , DEV-OE yazan 2 button daha var. (bunlardan ayrı 2 button daha var ama onlarda sadece  K2 ve K3 yazıyor)
+~~~~
+
