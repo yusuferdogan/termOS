@@ -50,3 +50,15 @@ onaylıyorum başla ama A-C4E6 dediğin nedir fpga board mu discovery board mu
 çipin üstünde EP4CE10E22C8N yazıyor
 ~~~~
 
+## #009 — 2026-11-22 11:25:51 (oturum 0d869941)
+
+~~~~text
+terminal-os/fpga klasörüne ep4ce10.xls dosyası koydum aradıgın öyle bir şey mi
+~~~~
+
+## #010 — 2026-11-22 11:33:25 (oturum 0d869941)
+
+~~~~text
+bir pdf koydum klasöre
+~~~~
+

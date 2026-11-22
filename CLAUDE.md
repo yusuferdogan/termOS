@@ -49,12 +49,12 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 | `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
 | `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
-| `buzzer` çıkışı | Kart açılışta ötüyor; `top` buzzer pinini sürekli pasif seviyede tutar (pin ve aktif seviye şemadan doğrulanacak). |
+| `buzzer` çıkışı | Kart açılışta ötüyor; `top` buzzer pinini (PIN_110, 0 = ses) sürekli 1'de tutar. |
 | GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
 
-**Renk:** Kartın VGA çıkışının kanal başına bit sayısı şemadan doğrulanacak.
-Tek bit ise 8 renk paleti kullanılır (attr'nin alt 3 biti). Kod `COLOR_BITS`
-parametresiyle her iki durumu desteklemeli.
+**Renk:** Kartın VGA çıkışı şemaya göre **kanal başına 1 bit** (8 renk); attr'nin
+alt 3 biti kullanılır, `COLOR_BITS = 1`. Kod `COLOR_BITS` parametresini yine de
+desteklemeli. Pinler ve doğrulama durumu: `docs/PIN_CHECKLIST.md`.
 
 **Dil:** GPU'nun tamamı **Verilog-2001** ile elle yazılır. VHDL, HLS, Nios II ya
 da hazır Quartus IP çekirdeği (MegaWizard RAM/FIFO/PLL dahil) kullanılmaz. RAM ve
@@ -310,9 +310,11 @@ Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte de
   sonra 5.25 MHz'e (APB1 42 MHz / 8) çıkar.
 
 ### ⚠️ Pin kuralı
-**FPGA pin numaralarını ASLA tahmin etme veya uydurma.** A-C4E6'nın pin listesi
-kullanıcının elindeki şemadan/satıcı dokümanından gelecek. Bilinmeyen pinleri
-`fpga/quartus/pins.tcl` içinde `TODO` bırak ve kullanıcıdan iste. Yanlış pin
+**FPGA pin numaralarını ASLA tahmin etme veya uydurma.** A-C4E6'nın pinleri
+kartın şemasından okunur ve `docs/PIN_CHECKLIST.md`'de kaynağıyla birlikte
+tutulur (saat, reset, VGA, PS/2, UART, buzzer okundu; SPI pinleri Aşama 3'te
+seçilecek). Bilinmeyen pinleri `fpga/quartus/pins.tcl` içinde `TODO` bırak ve
+kullanıcıdan iste. Yanlış pin
 kartı bozabilir. Aynı kural STM32 için de geçerli: kullanılan her pinin kartta
 başka bir bileşene bağlı olmadığını kontrol et ve kontrol ettiğini belirt.
 
@@ -422,4 +424,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **1** (başlamak için `docs/PIN_CHECKLIST.md` bölüm 1–2 doldurulmalı)
+Güncel aşama: **1** (pinler şemadan okundu, donanımda doğrulanmadı)

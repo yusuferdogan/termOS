@@ -34,3 +34,7 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .vscode/
+
+# Satici/Altera belgeleri (telif nedeniyle repoya girmez; bkz. docs/PIN_CHECKLIST.md)
+fpga/*.pdf
+fpga/*.xls
