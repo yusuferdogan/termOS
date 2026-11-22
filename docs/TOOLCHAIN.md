@@ -69,8 +69,9 @@ jtagconfig -n
   `EP4CE10E22C8N`.
 - "Unable to read device chain - JTAG chain broken" hatası: FPGA kartı enerjisiz.
   USB-Blaster kartı beslemez.
-- Kart enerjilenince buzzer ötüyor. Konfigürasyon flash'ındaki fabrika demosu
-  olduğu tahmin ediliyor (doğrulanmadı). Flash silinmedi.
+- Kart enerjilenince flash'taki fabrika demosu yüklenir (7 segmentte "7654 3210",
+  buzzer öter). Flash (EPCS16 / M25P16) silinmedi.
+- K1 "nCONFIG" butonu da demoyu geri yükler; JTAG ile yüklenen tasarım silinir.
 
 ### Discovery kartı (ST-LINK, SWD)
 

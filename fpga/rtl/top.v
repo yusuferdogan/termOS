@@ -5,7 +5,8 @@
 //   beyaz, sari, camgobegi, yesil, mor, kirmizi, mavi, siyah
 //
 // Ayrica:
-//   - buzzer : kartin buzzer'i aktif dusuk (0 = ses). Surekli 1'de tutulur.
+//   - buzzer : kartin buzzer'i (BELL). Surekli BUZZER_OFF seviyesinde tutulur;
+//              pin bosta (tri-state) birakilirsa buzzer oter.
 //   - led    : "tasarim calisiyor" gostergesi, 1 Hz yanip soner (LED aktif
 //              dusuk; 0 = yanar). Monitor baglanmadan FPGA'nin yuklendigini
 //              ve saatin calistigini gosterir.
@@ -15,10 +16,11 @@
 
 module top #(
     parameter COLOR_BITS     = 1,            // kanal basina bit (bu kartta 1)
-    parameter HEARTBEAT_HALF = 25_000_000    // LED yari periyodu, saat cevrimi (0,5 sn)
+    parameter HEARTBEAT_HALF = 25_000_000,   // LED yari periyodu, saat cevrimi (0,5 sn)
+    parameter BUZZER_OFF     = 1'b1          // buzzer'i susturan seviye (donanim testiyle belirlenir)
 ) (
     input  wire                  clk_50m,
-    input  wire                  rst_n,      // reset butonu, basili = 0 (asenkron)
+    input  wire                  rst_n,      // K4 DEV-CLR butonu, basili = 0 (asenkron)
     output reg                   vga_hs,
     output reg                   vga_vs,
     output reg  [COLOR_BITS-1:0] vga_r,
@@ -108,9 +110,9 @@ module top #(
     end
 
     // -----------------------------------------------------------------------
-    // Buzzer: surekli pasif (1 = sessiz)
+    // Buzzer: surekli pasif
     // -----------------------------------------------------------------------
-    assign buzzer = 1'b1;
+    assign buzzer = BUZZER_OFF;
 
     // -----------------------------------------------------------------------
     // Kalp atisi LED'i

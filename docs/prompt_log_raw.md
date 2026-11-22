@@ -98,3 +98,9 @@ buzzer hala ötüyor kırmızı bir led sadece yanıyor 7 segment göstergede 76
 led yanıp sönüyor, tiz ses hala var RST tuşu yok ama DEV-CLR , DEV-OE yazan 2 button daha var. (bunlardan ayrı 2 button daha var ama onlarda sadece  K2 ve K3 yazıyor)
 ~~~~
 
+## #017 — 2026-11-22 16:08:13 (oturum 0d869941)
+
+~~~~text
+Hayır buzzer sürekli ötüyor. 2. bip yok kesintisiz tiz bir buzzer sesi var. 3. Evet 4. led sürekli yanıyor 5. flash yapıyor yanıp sönüyor. ayrıca masasüstüne fgga.jpg isimli bir resim koydum kartın üstten çekimi
+~~~~
+

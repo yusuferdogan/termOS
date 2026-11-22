@@ -49,11 +49,11 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 | `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
 | `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
-| `buzzer` çıkışı | Kart açılışta ötüyor; `top` buzzer pinini (PIN_110, 0 = ses) sürekli 1'de tutar. |
+| `buzzer` çıkışı | Buzzer (BELL, PIN_141) pin boşta kalınca sürekli ötüyor; `top` pini sürekli `BUZZER_OFF` seviyesinde tutar. |
 | `led` çıkışı | Kalp atışı: kart üstü LED1 (PIN_84, 0 = yanar) 1 Hz yanıp söner. Monitör olmadan FPGA'nın yüklendiğini ve saatin çalıştığını gösterir. |
 | GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
 
-**Renk:** Kartın VGA çıkışı şemaya göre **kanal başına 1 bit** (8 renk); attr'nin
+**Renk:** Kartın VGA çıkışı kart baskısına göre **kanal başına 1 bit** (8 renk); attr'nin
 alt 3 biti kullanılır, `COLOR_BITS = 1`. Kod `COLOR_BITS` parametresini yine de
 desteklemeli. Pinler ve doğrulama durumu: `docs/PIN_CHECKLIST.md`.
 
@@ -312,9 +312,13 @@ Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte de
 
 ### ⚠️ Pin kuralı
 **FPGA pin numaralarını ASLA tahmin etme veya uydurma.** A-C4E6'nın pinleri
-kartın şemasından okunur ve `docs/PIN_CHECKLIST.md`'de kaynağıyla birlikte
-tutulur (saat, reset, VGA, PS/2, UART, buzzer okundu; SPI pinleri Aşama 3'te
-seçilecek). Bilinmeyen pinleri `fpga/quartus/pins.tcl` içinde `TODO` bırak ve
+**kartın üstündeki baskıdan** okunur (`docs/img/board_top.jpg`) ve
+`docs/PIN_CHECKLIST.md`'de kaynağı ve donanım doğrulama durumuyla tutulur
+(SPI pinleri Aşama 3'te J4 başlığından seçilecek). Başka bir belgeden pin
+alınacaksa önce o belgenin **bu karta** ait olduğu kart üstü baskıyla
+karşılaştırılarak doğrulanır: ilk denemede benzer adlı başka bir kartın şeması
+kullanıldı ve pinlerin neredeyse tamamı yanlış çıktı. Kartta reset butonu yok;
+`rst_n` = K4 "DEV-CLR" (PIN_87). K1 "nCONFIG" tasarımı siler, reset değildir. Bilinmeyen pinleri `fpga/quartus/pins.tcl` içinde `TODO` bırak ve
 kullanıcıdan iste. Yanlış pin
 kartı bozabilir. Aynı kural STM32 için de geçerli: kullanılan her pinin kartta
 başka bir bileşene bağlı olmadığını kontrol et ve kontrol ettiğini belirt.
@@ -426,4 +430,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **1** (kod, simülasyon ve Quartus derlemesi tamam; donanım sonucu bekleniyor)
+Güncel aşama: **1** (pinler kart baskısından düzeltildi; buzzer seviyesi ve monitör kontrolü bekleniyor)

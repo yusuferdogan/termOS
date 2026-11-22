@@ -6,7 +6,7 @@
 //           gorunur alan disinda siyah
 //   - vga_hs / vga_vs: zamanlama sinyallerinin 1 cevrim gecikmis hali
 //     (renk ile ayni gecikme)
-//   - buzzer: her zaman 1 (reset sirasinda da)
+//   - buzzer: her zaman BUZZER_OFF seviyesinde (reset sirasinda da)
 //   - led: HEARTBEAT_HALF cevrimde bir degisiyor
 // Sonunda PASS ya da FAIL yazdirir.
 
@@ -27,7 +27,7 @@ module top_tb;
     top #(
         .COLOR_BITS     (1),
         .HEARTBEAT_HALF (HB_HALF)
-    ) dut (
+    ) dut (   // BUZZER_OFF: top.v'deki varsayilan deger sinanir
         .clk_50m (clk),
         .rst_n   (rst_n),
         .vga_hs  (vga_hs),
@@ -101,11 +101,11 @@ module top_tb;
     end
 
     always @(posedge clk) begin
-        // --- buzzer hicbir zaman 0 olmamali
+        // --- buzzer hicbir zaman pasif seviyeden ayrilmamali
         checks = checks + 1;
-        if (buzzer !== 1'b1) begin
+        if (buzzer !== dut.BUZZER_OFF) begin
             errors = errors + 1;
-            if (errors <= 20) $display("  HATA t=%0t: buzzer = %b, beklenen 1", $time, buzzer);
+            if (errors <= 20) $display("  HATA t=%0t: buzzer = %b, beklenen %b", $time, buzzer, dut.BUZZER_OFF);
         end
 
         if (running) begin

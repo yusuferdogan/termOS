@@ -1,136 +1,117 @@
 # A-C4E6 pin tablosu ve doğrulama durumu
 
-Pin numaraları **tahmin edilmez**. Bu dosyadaki her değer kartın şemasından
-okunmuştur; `fpga/quartus/pins.tcl` buradaki değerleri kullanır.
+Pin numaraları **tahmin edilmez**. Bu dosyadaki her değerin kaynağı ve
+donanımda sınanıp sınanmadığı yazılıdır; `fpga/quartus/pins.tcl` buradaki
+değerleri kullanır.
 
-## Kaynaklar
+## Kaynak
 
-| Belge | Ne | Not |
-|---|---|---|
-| `fpga/fpga-kit-cyclone-iv-ep4ce6-schema-pdf.pdf` | Kartın şeması (OurFPGA.com, 2016/12/9, tek sayfa, taranmış resim) | Şema **EP4CE6E22C8** için çizilmiş. Karttaki çip EP4CE10E22C8N; aynı 144 bacaklı paket. |
-| `fpga/ep4ce10.xls` | Altera'nın EP4CE10 pin listesi (sürüm 1.2) | Kartı değil çipi anlatır. Şemadan okunan pinlerin işlevini doğrulamak için kullanıldı. |
+**Kartın üstündeki baskı.** A-C4E6 kartında pin tablosu doğrudan kartın üzerine
+basılmış. Kullanıcının çektiği fotoğraf: `docs/img/board_top.jpg`. Tablolar
+fotoğraf büyütülerek okundu (2026-11-22).
 
-İki belge de satıcıya/Altera'ya ait olduğu için repoya eklenmedi (`.gitignore`).
+Çapraz kontrol: baskıdan okunan 86 pinin tamamı Altera'nın EP4CE10 pin
+listesinde (`fpga/ep4ce10.xls`) G/Ç ya da saat girişi olarak geçiyor, tekrar
+eden pin yok; butonlar K2/K3 ve "CLK-IN" etiketli başlık pinleri gerçekten saat
+giriş bacaklarına denk geliyor.
+
+### Kullanılmayan kaynak: yanlış şema
+
+`fpga/fpga-kit-cyclone-iv-ep4ce6-schema-pdf.pdf` (OurFPGA.com) **bu kartın
+şeması değil**; benzer adlı başka bir karta ait. İlk pin tablosu oradan okundu
+ve saat pini dışında tamamı yanlış çıktı. Fark şöyle anlaşıldı: şemada 4 haneli
+gösterge, RESET butonu ve SDRAM var; kartta 8 haneli gösterge, nCONFIG /
+DEV-CLR / DEV-OE butonları var, SDRAM yok. O şemadaki hiçbir bilgi kullanılmıyor.
 
 ## Doğrulama durumu
 
-- **Şemadan okundu:** aşağıdaki tabloların tamamı. Şema taranmış resim olduğu
-  için YZ pin numaralarını görüntüden okudu (2026-11-22).
-- **Çapraz kontrol:** her pinin işlevi `ep4ce10.xls` ile karşılaştırıldı
-  (ör. `clk_50m` gerçekten bir saat girişine denk geliyor).
-- **Quartus:** Aşama 1 tasarımı EP4CE10E22C8 için hatasız derlendi; `tools/check_pins.py`
-  yerleştirilen 9 portun hepsini `pins.tcl`'deki bacakta buldu. nCEO ayarı ayrı
-  bir denemeyle sınandı: ayar yokken Fitter PIN_101 için hata veriyor, varken geçiyor.
-- ⚠️ **Şema bu kartla birebir aynı değil (2026-11-22):** kartta 8 haneli 7 segment
-  gösterge ve "K1 / nConfig" etiketli bir buton var; şemada gösterge 4 haneli ve
-  böyle bir buton yok. Aşağıdaki pinlerin her biri donanımda ayrı ayrı sınanana
-  kadar "şemadan okundu" sayılır. **Donanımda çalıştığı görülenler:** `clk_50m` (23)
-  ve `led` (84): LED 1 Hz yanıp söndü.
-- **K1 / nConfig butonu:** FPGA'yı flash'tan yeniden yapılandırır; JTAG ile yüklenen
-  tasarım silinir, fabrika demosu geri gelir. Reset butonu DEĞİLDİR.
-- **Donanımda doğrulanmadı.** Şemanın bu kart revizyonuna ait olduğu ve YZ'nin
-  rakamları doğru okuduğu, ilk kez Aşama 1'de (monitörde görüntü) sınanacak.
-  Kullanıcının tablodaki pinleri şemayla bir kez gözden geçirmesi önerilir.
+| Durum | Anlamı |
+|---|---|
+| ✅ donanım | Kartta denendi, çalıştığı görüldü |
+| 📋 baskı | Kart baskısından okundu, henüz denenmedi |
 
 ## 1. Kartın kendisi
 
-- [x] FPGA çipi: `EP4CE10E22C8N` (kullanıcı çipten okudu)
-- [x] Osilatör: 50 MHz (şema: "X 50MHz")
-- [x] Güç: 5 V, USB ya da adaptör girişi, DPDT anahtarla seçiliyor. Kart üstü
-      regülatörler 3,3 V / 2,5 V / 1,2 V üretiyor.
-- [ ] Konfigürasyon flash çipi: şemada "EPCS4N EPCS16" yazıyor, yani ikisinden
-      biri takılı. Çipin üstündeki yazı: `__________`
-      (yalnızca tasarımı flash'a kalıcı yazarken gerekir)
+- [x] FPGA çipi: `EP4CE10E22C8N` (kullanıcı çipten okudu; fotoğrafta da görünüyor)
+- [x] Konfigürasyon flash'ı: baskıda "EPCS16 / M25P16" (U7)
+- [x] Osilatör: 50 MHz (baskı: CLK_50M)
+- [x] Güç: adaptör jakı ya da USB-B; regülatörler 3,3 V / 2,5 V / 1,2 V
+- [x] SDRAM **yok** (yanlış şemanın aksine)
 
-## 2. Aşama 1 pinleri (VGA renk çubukları)
+## 2. Butonlar
 
-| Sinyal | Şemadaki ad | FPGA pini | Çip işlevi (xls) | Not |
+| Buton | Baskı | FPGA pini | Durum | Not |
 |---|---|---|---|---|
-| `clk_50m` | FPGA_CLK | 23 | CLK1 (saat girişi) | 33 Ω seri direnç |
-| `rst_n` | RESET | 25 | CLK3 (yalnızca giriş) | **Basılı = 0.** 10K pull-up + 100 nF |
-| `vga_hs` | VGA_HSYNC | 101 | G/Ç, çift amaçlı: nCEO | 33 Ω seri. Quartus'ta "nCEO: use as regular I/O" ayarı gerekir (`pins.tcl`'de var) |
-| `vga_vs` | VGA_VSYNC | 103 | G/Ç, çift amaçlı: CLKUSR | 33 Ω seri |
-| `vga_r` | VGA_R | 106 | G/Ç | 1K seri |
-| `vga_g` | VGA_G | 105 | G/Ç | 1K seri |
-| `vga_b` | VGA_B | 104 | G/Ç | 1K seri |
-| `buzzer` | BEEP | 110 | G/Ç | **0 = ses, 1 = sessiz** (PNP 8550, 10K pull-up) |
-| `led` | LED1 | 84 | G/Ç | **0 = yanar** (470 Ω). Kalp atışı, 1 Hz |
+| K1 | nCONFIG | (çipin nCONFIG bacağı) | ✅ donanım | **Reset değil.** FPGA'yı flash'tan yeniden yapılandırır; JTAG ile yüklenen tasarım silinir, fabrika demosu geri gelir |
+| K2 | P90 | 90 | 📋 baskı | Saat giriş pini (yalnızca giriş) |
+| K3 | P91 | 91 | 📋 baskı | Saat giriş pini (yalnızca giriş) |
+| K4 | DEV-CLR P87 | 87 | ✅ donanım | **Basılı = 0.** Projede `rst_n` olarak kullanılıyor |
+| K5 | DEV-OE P86 | 86 | ✅ donanım | Basılı = 0 |
 
-- [x] VGA renk derinliği: **kanal başına 1 bit** → 8 renk, `COLOR_BITS = 1`.
-- [x] Buzzer: pasif hoparlör, PNP transistörle sürülüyor; şemada jumper yok.
-      Pull-up sayesinde FPGA boşken sessiz; açılıştaki ses, flash'taki demonun
-      BEEP'i sürmesinden (tahmin, doğrulanmadı).
-- ⚠️ **Parlaklık (doğrulanmadı):** R/G/B hatlarındaki seri direnç şemada 1K
-  okunuyor. Monitörün 75 Ω sonlandırmasıyla bu yaklaşık 0,23 V eder (tam
-  parlaklık 0,7 V). Görüntü soluk çıkabilir; Aşama 1'de monitörde görülecek.
+Kartta ayrı bir reset butonu yok.
 
-## 3. Aşama 6 pinleri (klavye, seri port)
+## 3. Projede kullanılan pinler
 
-| Sinyal | Şemadaki ad | FPGA pini | Çip işlevi (xls) | Not |
-|---|---|---|---|---|
-| `ps2_clk` | PS_CLOCK | 119 | G/Ç (VREFB7N0) | 470 Ω seri, **5 V'a** 10K pull-up |
-| `ps2_data` | PS_DATA | 120 | G/Ç | 470 Ω seri, **5 V'a** 10K pull-up |
-| `uart_rx` | UART_RXD | 115 | G/Ç (RDN4) | MAX3232 R1OUT |
-| (kullanılmıyor) | UART_TXD | 114 | G/Ç (RUP4) | MAX3232 T1IN |
+| Sinyal | Baskı | FPGA pini | Çip işlevi (xls) | Durum | Not |
+|---|---|---|---|---|---|
+| `clk_50m` | CLK_50M P23 | 23 | CLK1 (saat girişi) | ✅ donanım | |
+| `rst_n` | K4 DEV-CLR P87 | 87 | G/Ç, çift amaçlı: DEV_CLRn | ✅ donanım | Basılı = 0 |
+| `led` | D8 P84 | 84 | G/Ç | ✅ donanım | **0 = yanar.** Kalp atışı, 1 Hz |
+| `buzzer` | BELL P141 | 141 | G/Ç | 📋 baskı | Susma seviyesi donanım testiyle belirlenecek |
+| `vga_hs` | VGA HS P142 | 142 | G/Ç | 📋 baskı | |
+| `vga_vs` | VGA VS P143 | 143 | G/Ç | 📋 baskı | |
+| `vga_r` | VGA R P2 | 2 | G/Ç | 📋 baskı | |
+| `vga_g` | VGA G P1 | 1 | G/Ç | 📋 baskı | |
+| `vga_b` | VGA B P144 | 144 | G/Ç | 📋 baskı | |
+| `ps2_clk` | PS/2 SCK P11 | 11 | G/Ç | 📋 baskı | Aşama 6 |
+| `ps2_data` | PS/2 DATA P10 | 10 | G/Ç | 📋 baskı | Aşama 6 |
+| `uart_rx` | MAX232 RX P114 | 114 | G/Ç | 📋 baskı | Opsiyonel. "RX"in FPGA girişi olduğu varsayıldı, doğrulanmadı |
 
-- [x] Seri port: **RS232** (MAX3232 + DB9). STM32'ye doğrudan bağlanmaz.
-- ⚠️ **PS/2 ve 5 V (Aşama 6'dan önce değerlendirilecek):** Cyclone IV pinleri
-  5 V toleranslı değil. Kart, hatları 5 V'a 10K ile çekip FPGA'ya 470 Ω
-  üzerinden veriyor; akım dirençlerle sınırlı. Kartın kendi tasarımı bu, ama
-  klavye takılıyken hat geriliminin ölçülmesi iyi olur.
+- [x] VGA renk derinliği: baskıda kanal başına tek pin → **1 bit**, 8 renk, `COLOR_BITS = 1`.
+- [x] Seri port: RS232 (MAX232 + DB9). STM32'ye doğrudan bağlanmaz.
+- [ ] Buzzer: pin tri-state iken **sürekli ötüyor** (kullanıcı gözlemi). Hangi
+      seviyede sustuğu sınanıyor.
+- [ ] VGA hatlarındaki seri dirençlerin değeri bilinmiyor; parlaklık monitörde görülecek.
+- [ ] PS/2 hatlarının hangi gerilime çekildiği bilinmiyor (5 V olabilir; Aşama 6'dan önce ölçülecek).
 
 ## 4. STM32 bağlantısı (SPI + KEY_IRQ) — henüz seçilmedi
 
-Kartta **tamamen boş** genişleme pini yok denecek kadar az; başlıklardaki her
-pin kart üstü bir bileşenle paylaşımlı:
+J4 başlığı (2 sıra) serbest pinleri dışarı veriyor. Baskıdaki sıra, soldan sağa:
 
-| Başlık | FPGA pinleri | Paylaşıldığı bileşen |
-|---|---|---|
-| P2 (22x2) | 28–83 arası 38 pin | Hepsi **SDRAM** (veri, adres, kontrol) |
-| P1 (19x2) | 110–137 | Buzzer, I2C, UART, PS/2, 7 segment gösterge |
-| P1 (19x2) | 138, 141–144, 1, 2, 3, 7, 10, 11 | **LCD soketi** (LCD1–LCD11) |
-| P1 (19x2) | 111 | Etiketsiz, başka yere gitmiyor görünüyor |
-| P1 (19x2) | 24 | Etiketsiz; CLK2, yalnızca giriş |
-| P3 (10x2) | 84–106 | LED'ler, butonlar, I2C, IR, VGA |
+| Üst sıra | 3.3V | P28 | P31 | P33 | P38 | GND | P43 | P46 | P50 | GND | P51 | P53 | P55 | GND | P88 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Alt sıra** | 3.3V | P30 | P32 | P34 | P39 | GND | P42 | P44 | P49 | GND | P52 | P54 | P58 | GND | P89 |
 
-**Aday: LCD soketi pinleri.** LCD hatları yalnızca sokete gidiyor, üzerlerinde
-pull-up ya da başka bileşen yok. Sokete LCD takılı değilse bu pinler serbest ve
-P1 başlığında yan yana duruyor. 138 (çift amaçlı: DATA6) hariç tutulur.
+- P88 ve P89'un yanında "CLK-IN" yazıyor: saat giriş pinleri, **yalnızca giriş**.
+- P58 aynı zamanda 1 numaralı DIP anahtarına bağlı (baskıda DIP sırası P58…P68).
+- Fotoğrafta başlıkta baskıdaki etiket sayısından bir sütun fazla pin var gibi
+  görünüyor (en soldaki iki sütun 3,3 V olabilir). **Kablo takmadan önce
+  multimetreyle 3,3 V ve GND pinleri doğrulanacak.**
 
-P1 başlığındaki konumları (şemadaki çizimden okundu, **kart üstü baskıyla
-doğrulanacak**):
-
-| P1 pini | FPGA pini | Şemadaki ad | | P1 pini | FPGA pini | Şemadaki ad |
-|---|---|---|---|---|---|---|
-| 1 | GND | | | 2 | GND | |
-| 23 | 138 | LCD2 | | 24 | 141 | LCD1 |
-| 25 | 142 | LCD4 | | 26 | 143 | LCD3 |
-| 27 | 144 | LCD6 | | 28 | 1 | LCD5 |
-| 29 | 2 | LCD8 | | 30 | 3 | LCD7 |
-| 31 | 7 | LCD10 | | 32 | 10 | LCD9 |
-| 33 | 11 | LCD11 | | 34 | 24 | (etiketsiz) |
-| 35 | 3,3 V | | | 36 | 3,3 V | |
-| 37 | 5 V | | | 38 | 5 V | |
-
-Seçim Aşama 3'te, kullanıcı onayıyla yapılacak. Önce doğrulanacaklar:
-
-- [ ] LCD soketine modül takılı değil
-- [ ] P1 başlığının pin 1 konumu ve yukarıdaki sıralama kart üstü baskıyla uyuşuyor
-- [ ] STM32–FPGA kablosu için GND: P1 pin 1 veya 2
-
-⚠️ **Asla bağlanmayacak pinler:** P1 37/38 ve P2 1/2 **5 V** taşıyor. STM32
-pinlerine 5 V verilmemeli.
+SPI için 5 sinyal gerekiyor: 3 giriş (SCK, MOSI, NSS), 2 çıkış (MISO, KEY_IRQ).
+Seçim Aşama 3'te kullanıcı onayıyla yapılacak.
 
 ## 5. Kartta olup bu projede kullanılmayanlar
 
 Yanlışlıkla sürülmemeleri için `pins.tcl` kullanılmayan pinleri giriş +
-tri-state yapar. Hata ayıklamada işe yarayabilecekler:
+tri-state yapar. Hepsi 📋 baskıdan okundu.
 
-| Bileşen | FPGA pinleri | Not |
-|---|---|---|
-| LED2–LED4 (LED1 kalp atışı olarak kullanılıyor) | 85, 86, 87 | **0 = yanar** (anot 3,3 V'ta, 470 Ω). 86/87 çift amaçlı (DEV_OE, DEV_CLRn) |
-| KEY1–KEY4 | 88, 89, 90, 91 | **Basılı = 0**, 10K pull-up. Saat giriş pinleri (yalnızca giriş). DIP anahtarla aynı hatta: DIP "ON" ise tuş sürekli basılı görünür |
-| SDRAM | 28–83 arası | Kullanılmıyor |
-| 7 segment | 121–137 arası | Kullanılmıyor |
-| I2C (AT24C08, LM75) | 98/99 ve 112/113 | Kullanılmıyor |
-| IR alıcı | 100 | Kullanılmıyor |
+| Bileşen | FPGA pinleri |
+|---|---|
+| LED'ler D3–D7 | 72, 73, 74, 80, 83 |
+| LED'ler D9–D14 | 77, 76, 75, 71, 70, 69 |
+| 7 segment, segmentler A–H | 127, 126, 125, 124, 121, 120, 119, 115 |
+| 7 segment, haneler BIT0–BIT7 | 128, 129, 132, 133, 135, 136, 137, 138 |
+| LCD soketi D0–D7 | 101, 103, 104, 105, 106, 110, 111, 112 |
+| LCD soketi RS / WR / EN | 85, 99, 100 |
+| DIP anahtar 1–8 | 58, 59, 60, 64, 65, 66, 67, 68 |
+| 24C04 EEPROM SDA / SCK | 3, 7 |
+| MAX232 TX | 113 |
+| CLK_USER | 24 |
+
+## 6. Geçmiş: yanlış şemayla yüklenen ilk tasarım
+
+İlk Aşama 1 yüklemesinde tasarım, yanlış şemadan gelen pinlerle 101, 103, 104,
+105, 106 ve 110 numaralı bacakları sürdü. Bu kartta bunlar LCD soketinin D0–D5
+hatları; sokete modül takılı olmadığı için (fotoğrafta boş) zarar vermedi.
+Saat (23) ve LED (84) iki kartta tesadüfen aynıydı; LED bu yüzden yanıp söndü.
