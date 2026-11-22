@@ -57,7 +57,7 @@ Kartta ayrı bir reset butonu yok.
 | `clk_50m` | CLK_50M P23 | 23 | CLK1 (saat girişi) | ✅ donanım | |
 | `rst_n` | K4 DEV-CLR P87 | 87 | G/Ç, çift amaçlı: DEV_CLRn | ✅ donanım | Basılı = 0 |
 | `led` | D8 P84 | 84 | G/Ç | ✅ donanım | **0 = yanar.** Kalp atışı, 1 Hz |
-| `buzzer` | BELL P141 | 141 | G/Ç | ✅ donanım | 1 = tam ses, 0 = kısık ses (tam susmuyor) |
+| `buzzer` | BELL P141 | 141 | G/Ç | ✅ donanım | 0 = en yüksek ses, 1 = en zayıf (ince) ses; **tam susmuyor** |
 | `vga_hs` | VGA HS P142 | 142 | G/Ç | 📋 baskı | |
 | `vga_vs` | VGA VS P143 | 143 | G/Ç | 📋 baskı | |
 | `vga_r` | VGA R P2 | 2 | G/Ç | 📋 baskı | |
@@ -69,11 +69,18 @@ Kartta ayrı bir reset butonu yok.
 
 - [x] VGA renk derinliği: baskıda kanal başına tek pin → **1 bit**, 8 renk, `COLOR_BITS = 1`.
 - [x] Seri port: RS232 (MAX232 + DB9). STM32'ye doğrudan bağlanmaz.
-- [ ] Buzzer (✅ pin 141 olduğu donanımda görüldü): pin boştayken sürekli ötüyor,
-      1 sürülünce tam ötüyor, **0 sürülünce ses azalıyor ama kesilmiyor**
-      (kullanıcı gözlemi). J1 jumper'ı buzzer'la ilgili değil: pinlerinde "5V", "LCD"
-      (kullanıcı "LOC" okudu), "3.3V" yazıyor, yani LCD soketinin besleme seçimi;
-      kullanıcı tüm konumları denedi, buzzer değişmedi.
+- [ ] **Buzzer FPGA'dan tamamen susturulamıyor** (pin 141 olduğu donanımda doğrulandı).
+      Üç durumlu test (`diag3`, kullanıcı gözlemi): pin 0 sürülünce en yüksek ses,
+      bırakılınca (boşta) orta, 1 sürülünce en zayıf ama hâlâ rahatsız edici ince ses.
+      (Daha önceki iki durumlu testte kullanıcı tersini bildirmişti: "0'da ses
+      azalıyor"; üç durumlu test daha ayrıntılı olduğu için o esas alındı.)
+      Olası neden (**doğrulanmadı**, devre şeması yok): buzzer'ı süren transistör 5 V'tan
+      besleniyor, FPGA pini ise en fazla 3,3 V verebiliyor; transistör hiçbir seviyede
+      tam kapanmıyor. Ses pin seviyesine göre değiştiği için kısa devre belirtisi değil;
+      fabrika demosu da aynı şekilde ötüyor.
+      J1 jumper'ı buzzer'la ilgili değil (5V / LCD / 3.3V: LCD besleme seçimi).
+      Tasarım pini 1'de tutuyor (`BUZZER_OFF = 1`). Kalan ses için donanım çözümü
+      gerekiyor: buzzer'ın deliğini bantlamak (geri alınabilir) ya da buzzer'ı sökmek.
 - [ ] VGA hatlarındaki seri dirençlerin değeri bilinmiyor; parlaklık monitörde görülecek.
 - [ ] PS/2 hatlarının hangi gerilime çekildiği bilinmiyor (5 V olabilir; Aşama 6'dan önce ölçülecek).
 

@@ -49,7 +49,7 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 | `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
 | `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
-| `buzzer` çıkışı | Buzzer (BELL, PIN_141) pin boşta kalınca sürekli ötüyor; `top` pini sürekli `BUZZER_OFF` seviyesinde tutar. |
+| `buzzer` çıkışı | Buzzer (BELL, PIN_141) bu kartta FPGA'dan tamamen susturulamıyor (0 = en yüksek, boşta = orta, 1 = en zayıf ses). `top` pini sürekli 1'de tutar (`BUZZER_OFF`); kalan ses donanımda çözülür (bkz. `docs/PIN_CHECKLIST.md`). |
 | `led` çıkışı | Kalp atışı: kart üstü LED1 (PIN_84, 0 = yanar) 1 Hz yanıp söner. Monitör olmadan FPGA'nın yüklendiğini ve saatin çalıştığını gösterir. |
 | GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
 

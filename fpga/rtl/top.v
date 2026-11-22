@@ -5,8 +5,10 @@
 //   beyaz, sari, camgobegi, yesil, mor, kirmizi, mavi, siyah
 //
 // Ayrica:
-//   - buzzer : kartin buzzer'i (BELL). Surekli BUZZER_OFF seviyesinde tutulur;
-//              pin bosta (tri-state) birakilirsa buzzer oter.
+//   - buzzer : kartin buzzer'i (BELL). Surekli BUZZER_OFF seviyesinde tutulur.
+//              DIKKAT: bu kartta FPGA buzzer'i tamamen SUSTURAMIYOR. Donanim
+//              testi: 0 = en yuksek ses, bosta = orta, 1 = en zayif (ince) ses.
+//              1 secildi; kalan ses icin bkz. docs/PIN_CHECKLIST.md.
 //   - led    : "tasarim calisiyor" gostergesi, 1 Hz yanip soner (LED aktif
 //              dusuk; 0 = yanar). Monitor baglanmadan FPGA'nin yuklendigini
 //              ve saatin calistigini gosterir.
@@ -17,7 +19,7 @@
 module top #(
     parameter COLOR_BITS     = 1,            // kanal basina bit (bu kartta 1)
     parameter HEARTBEAT_HALF = 25_000_000,   // LED yari periyodu, saat cevrimi (0,5 sn)
-    parameter BUZZER_OFF     = 1'b1          // buzzer'i susturan seviye (donanim testiyle belirlenir)
+    parameter BUZZER_OFF     = 1'b1          // buzzer'in en zayif ottugu seviye (tam susmuyor)
 ) (
     input  wire                  clk_50m,
     input  wire                  rst_n,      // K4 DEV-CLR butonu, basili = 0 (asenkron)

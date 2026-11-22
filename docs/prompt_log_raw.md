@@ -116,3 +116,9 @@ led yanarken susmuyor ama sesi azalıyor.
 J1 pinlerinde 5V, LOC ve 3.3V yazıyor. Jumperiları her türlü denedim olmadı. gücü kesip açınca led yanmamaya başladı o testi yapamadım
 ~~~~
 
+## #020 — 2026-11-22 16:23:55 (oturum 0d869941)
+
+~~~~text
+Led yanarken en güçlü yanıp sönerken biraz daha tiz hiç yanmazken de sadece tiz kısık değil yani dayanılacak gibi değil acaba kısa devre mı var eski bir board bu
+~~~~
+
