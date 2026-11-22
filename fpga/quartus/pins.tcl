@@ -63,12 +63,14 @@ assign_pin rst_n     PIN_25    ;# RESET butonu: basili = 0 (R2 10K pull-up, C10)
 # ---------------------------------------------------------------------------
 # VGA — kanal basina 1 bit (COLOR_BITS = 1, 8 renk)
 # R/G/B hatlarinda 1K, senkron hatlarinda 33R seri direnc var.
+# top.v'de renk portlari [COLOR_BITS-1:0] vektoru oldugu icin Quartus'taki
+# pin adlari vga_r[0] bicimindedir (koseli parantez Tcl'de {} ile korunur).
 # ---------------------------------------------------------------------------
 assign_pin vga_hs    PIN_101   ;# VGA_HSYNC (cift amacli: nCEO, yukaridaki ayara bak)
 assign_pin vga_vs    PIN_103   ;# VGA_VSYNC (cift amacli: CLKUSR; varsayilan ayarda normal G/C)
-assign_pin vga_r     PIN_106   ;# VGA_R
-assign_pin vga_g     PIN_105   ;# VGA_G
-assign_pin vga_b     PIN_104   ;# VGA_B
+assign_pin {vga_r[0]} PIN_106  ;# VGA_R
+assign_pin {vga_g[0]} PIN_105  ;# VGA_G
+assign_pin {vga_b[0]} PIN_104  ;# VGA_B
 
 # ---------------------------------------------------------------------------
 # PS/2 klavye — hatlarda 470R seri direnc ve 5 V'a 10K pull-up var
@@ -99,6 +101,11 @@ assign_pin key_irq   PIN_TODO  ;# STM32 PB11
 # Hatta 3.3 V'a 10K pull-up var. Tasarim bu pini surekli 1'de tutar.
 # ---------------------------------------------------------------------------
 assign_pin buzzer    PIN_110   ;# BEEP
+
+# ---------------------------------------------------------------------------
+# Kalp atisi LED'i — kart ustu LED1: 0 = yanar (anot 3.3 V'ta, 470R seri).
+# ---------------------------------------------------------------------------
+assign_pin led       PIN_84    ;# LED1
 
 # ---------------------------------------------------------------------------
 if {$todo_count > 0} {

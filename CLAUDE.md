@@ -50,6 +50,7 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 | `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
 | `buzzer` çıkışı | Kart açılışta ötüyor; `top` buzzer pinini (PIN_110, 0 = ses) sürekli 1'de tutar. |
+| `led` çıkışı | Kalp atışı: kart üstü LED1 (PIN_84, 0 = yanar) 1 Hz yanıp söner. Monitör olmadan FPGA'nın yüklendiğini ve saatin çalıştığını gösterir. |
 | GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
 
 **Renk:** Kartın VGA çıkışı şemaya göre **kanal başına 1 bit** (8 renk); attr'nin
@@ -321,14 +322,15 @@ başka bir bileşene bağlı olmadığını kontrol et ve kontrol ettiğini beli
 ## 5. Klasör yapısı
 
 ```
+fpga/           Makefile: `make sim` (testbench'ler), `make build` (Quartus + pin kontrolü), `make program` (JTAG, geçici)
 fpga/rtl/       Verilog-2001 kaynakları (bir modül = bir dosya)
 fpga/sim/       testbench'ler (*_tb.v), Icarus Verilog ile çalışır
-fpga/quartus/   proje dosyaları, pins.tcl, font .mif
+fpga/quartus/   project.tcl (projeyi kurar; .qpf/.qsf üretilir, repoya girmez), pins.tcl, .sdc, font .mif
 stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
 stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, ANSI ayrıştırıcı, satır disiplini)
-tools/          yardımcı scriptler (font → .mif vb.)
+tools/          yardımcı scriptler (check_pins.py, font → .mif vb.)
 docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, TERMFS.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
 .claude/        hook ayarı (prompt günlüğü otomasyonu)
 ```
@@ -424,4 +426,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **1** (pinler şemadan okundu, donanımda doğrulanmadı)
+Güncel aşama: **1** (kod, simülasyon ve Quartus derlemesi tamam; donanım sonucu bekleniyor)

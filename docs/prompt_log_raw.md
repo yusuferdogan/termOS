@@ -62,3 +62,15 @@ terminal-os/fpga klasörüne ep4ce10.xls dosyası koydum aradıgın öyle bir ş
 bir pdf koydum klasöre
 ~~~~
 
+## #011 — 2026-11-22 11:39:44 (oturum 0d869941)
+
+~~~~text
+aşama 1'e başlayalım
+~~~~
+
+## #012 — 2026-11-22 15:48:09 (oturum 0d869941)
+
+~~~~text
+Vga kablosu bulamadım; yarın alırım. istersen önce işletim sistemini yazalım
+~~~~
+

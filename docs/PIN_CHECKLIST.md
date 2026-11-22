@@ -18,7 +18,9 @@ okunmuştur; `fpga/quartus/pins.tcl` buradaki değerleri kullanır.
   için YZ pin numaralarını görüntüden okudu (2026-11-22).
 - **Çapraz kontrol:** her pinin işlevi `ep4ce10.xls` ile karşılaştırıldı
   (ör. `clk_50m` gerçekten bir saat girişine denk geliyor).
-- **Quartus:** atamalar EP4CE10E22C8 için deneme projesinde Fitter'dan hatasız geçti.
+- **Quartus:** Aşama 1 tasarımı EP4CE10E22C8 için hatasız derlendi; `tools/check_pins.py`
+  yerleştirilen 9 portun hepsini `pins.tcl`'deki bacakta buldu. nCEO ayarı ayrı
+  bir denemeyle sınandı: ayar yokken Fitter PIN_101 için hata veriyor, varken geçiyor.
 - **Donanımda doğrulanmadı.** Şemanın bu kart revizyonuna ait olduğu ve YZ'nin
   rakamları doğru okuduğu, ilk kez Aşama 1'de (monitörde görüntü) sınanacak.
   Kullanıcının tablodaki pinleri şemayla bir kez gözden geçirmesi önerilir.
@@ -45,6 +47,7 @@ okunmuştur; `fpga/quartus/pins.tcl` buradaki değerleri kullanır.
 | `vga_g` | VGA_G | 105 | G/Ç | 1K seri |
 | `vga_b` | VGA_B | 104 | G/Ç | 1K seri |
 | `buzzer` | BEEP | 110 | G/Ç | **0 = ses, 1 = sessiz** (PNP 8550, 10K pull-up) |
+| `led` | LED1 | 84 | G/Ç | **0 = yanar** (470 Ω). Kalp atışı, 1 Hz |
 
 - [x] VGA renk derinliği: **kanal başına 1 bit** → 8 renk, `COLOR_BITS = 1`.
 - [x] Buzzer: pasif hoparlör, PNP transistörle sürülüyor; şemada jumper yok.
@@ -118,7 +121,7 @@ tri-state yapar. Hata ayıklamada işe yarayabilecekler:
 
 | Bileşen | FPGA pinleri | Not |
 |---|---|---|
-| LED1–LED4 | 84, 85, 86, 87 | **0 = yanar** (anot 3,3 V'ta, 470 Ω). 86/87 çift amaçlı (DEV_OE, DEV_CLRn) |
+| LED2–LED4 (LED1 kalp atışı olarak kullanılıyor) | 85, 86, 87 | **0 = yanar** (anot 3,3 V'ta, 470 Ω). 86/87 çift amaçlı (DEV_OE, DEV_CLRn) |
 | KEY1–KEY4 | 88, 89, 90, 91 | **Basılı = 0**, 10K pull-up. Saat giriş pinleri (yalnızca giriş). DIP anahtarla aynı hatta: DIP "ON" ise tuş sürekli basılı görünür |
 | SDRAM | 28–83 arası | Kullanılmıyor |
 | 7 segment | 121–137 arası | Kullanılmıyor |

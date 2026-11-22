@@ -7,6 +7,10 @@ fpga/quartus/greybox_tmp/
 fpga/quartus/*.qws
 fpga/quartus/*.bak
 fpga/quartus/*_assignment_defaults.qdf
+# project.tcl'den uretilir
+fpga/quartus/*.qpf
+fpga/quartus/*.qsf
+fpga/sim/build/
 
 # Icarus Verilog / GTKWave ciktilari
 *.vvp
