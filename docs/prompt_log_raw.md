@@ -80,3 +80,9 @@ Vga kablosu bulamadım; yarın alırım. istersen önce işletim sistemini yazal
 evet yükle
 ~~~~
 
+## #014 — 2026-11-22 15:58:49 (oturum 0d869941)
+
+~~~~text
+led yanıp sonuyordu reset e basında su an hep yanıyor; buzzer da tam susmadı tiz bir ses geliyor
+~~~~
+
