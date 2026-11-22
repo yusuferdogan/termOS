@@ -44,3 +44,9 @@ evet bir kabloda daha alacagım. şimdi ne yapalım
 onaylıyorum başla ama A-C4E6 dediğin nedir fpga board mu discovery board mu
 ~~~~
 
+## #008 — 2026-11-22 11:13:48 (oturum 0d869941)
+
+~~~~text
+çipin üstünde EP4CE10E22C8N yazıyor
+~~~~
+

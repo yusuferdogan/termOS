@@ -65,8 +65,8 @@ jtagconfig -n
 ```
 
 - `020F10DD` kimliği EP4CE6, EP4CE10 ve Cyclone 10 LP eşdeğerlerinde ortaktır;
-  JTAG'den hangisi olduğu ayırt edilemez. Çipin üstündeki yazıdan doğrulanacak
-  (bkz. `PIN_CHECKLIST.md`).
+  JTAG'den hangisi olduğu ayırt edilemez. Kullanıcı çipin üstündeki yazıyı okudu:
+  `EP4CE10E22C8N`.
 - "Unable to read device chain - JTAG chain broken" hatası: FPGA kartı enerjisiz.
   USB-Blaster kartı beslemez.
 - Kart enerjilenince buzzer ötüyor. Konfigürasyon flash'ındaki fabrika demosu

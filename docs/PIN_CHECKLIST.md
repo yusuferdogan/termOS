@@ -9,10 +9,9 @@ Kaynak belge: _(dosya adı / link buraya)_
 
 ## 1. Kartın kendisi
 
-- [ ] FPGA çipinin üstündeki tam yazı: `__________`
-      (`CLAUDE.md` EP4CE10E22C8N diyor; kartın adındaki "C4E6", EP4CE6 olabileceğini
-      düşündürüyor. EP4CE6'da 30 M9K var, EP4CE10'da 46. Grafik modunun bellek
-      bütçesi buna bağlı.)
+- [x] FPGA çipinin üstündeki tam yazı: `EP4CE10E22C8N`
+      (kullanıcı çipten okudu, 2026-11-22; `CLAUDE.md` ile aynı. 46 M9K, bellek
+      bütçesi değişmiyor.)
 - [ ] Konfigürasyon flash çipinin üstündeki yazı: `__________` (EPCS4, EPCS16, W25Q.. gibi)
 - [ ] Osilatör frekansı 50 MHz mi: `____`
 
