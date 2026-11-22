@@ -1,0 +1,46 @@
+# Ham prompt kaydi
+
+Bu dosya `.claude/hooks/log_prompt.py` tarafindan otomatik doldurulur. Elle duzenleme.
+
+## #001 — 2026-11-18 16:50:06 (oturum 0d869941)
+
+~~~~text
+dediÄŸin folder da aÃ§tÄ±m claude ve yÃ¼klemeleri yaptÄ±m kontrol eder misin
+~~~~
+
+## #002 — 2026-11-22 10:59:57 (oturum 0d869941)
+
+~~~~text
+driverları da yükledi m kontol eder misin
+~~~~
+
+## #003 — 2026-11-22 11:01:27 (oturum 0d869941)
+
+~~~~text
+FPGA kartına güç verince buzzer ötmeye başlıyor içinde bir yazılım var herhalde. güç versem içini temizler mısın? evet dediğin an güç vereceğim
+~~~~
+
+## #004 — 2026-11-22 11:01:59 (oturum 0d869941)
+
+~~~~text
+güç verdim kontrol et
+~~~~
+
+## #005 — 2026-11-22 11:03:02 (oturum 0d869941)
+
+~~~~text
+discovery kartını taktım kontrol et (tek mini B kablom olduğu için sırayla takıyorum)
+~~~~
+
+## #006 — 2026-11-22 11:04:52 (oturum 0d869941)
+
+~~~~text
+evet bir kabloda daha alacagım. şimdi ne yapalım
+~~~~
+
+## #007 — 2026-11-22 11:06:09 (oturum 0d869941)
+
+~~~~text
+onaylıyorum başla ama A-C4E6 dediğin nedir fpga board mu discovery board mu
+~~~~
+

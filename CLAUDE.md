@@ -1,0 +1,425 @@
+# CLAUDE.md — TermOS: STM32 + FPGA Terminal Bilgisayar
+
+Bu dosya projenin anayasasıdır. Her oturumda önce bunu oku. Bir karar burada
+yazandan farklı olacaksa önce kullanıcıya sor, onay gelirse bu dosyayı güncelle.
+
+## 1. Proje özeti
+
+İki karttan oluşan küçük bir "retro bilgisayar":
+
+- **STM32F407G-DISC1** → CPU. Üzerinde kendi yazdığımız mini işletim sistemi
+  (preemptive çekirdek + shell) çalışır.
+- **A-C4E6 FPGA kartı (Cyclone IV EP4CE10E22C8N)** → "metin GPU'su". VGA monitöre
+  80x30 karakterlik renkli metin ekranı üretir, PS/2 klavyeyi okur.
+- İki kart **SPI** ile konuşur. Sonuç: monitör + klavye ile kullanılan bir terminal OS.
+
+Bu proje "Üretken Yapay Zeka ve Prompt Mühendisliği" dersi ödevidir. Kodun
+tamamı Claude Code ile yazılır; **YZ kullanım süreci de değerlendirilir**, bu yüzden
+prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
+
+## 2. Sistem mimarisi
+
+```
+ PS/2 klavye ──► ┌──────────────── FPGA (A-C4E6) ────────────────┐
+                 │ ps2_rx ─► key_fifo ──┐                         │
+ PC seri port ─► │ uart_rx ─────────────┘ (ikinci giriş, opsiyonel)│
+                 │                      │                         │
+                 │ spi_slave ◄──────────┼── cmd_decoder ─► text_ram│
+                 │    ▲  │ MISO=tuş     │                 attr_ram │──► VGA monitör
+                 │    │  ▼              ▼                 font_rom │   640x480@60
+                 └────┼──────── KEY_IRQ ─────────── text_renderer ─┘
+                      │  SPI (mod 0, ~5 MHz)       │
+                 ┌────┴──────── STM32F407 ─────────▼───────────────┐
+                 │ drivers: gpu(SPI2), kbd(EXTI), led, button, accel│
+                 │ kernel : scheduler, sleep, mutex, semafor, kuyruk│
+                 │ apps   : shell, top, snake, accel demo           │
+                 └──────────────────────────────────────────────────┘
+```
+
+### 2.1 FPGA tarafı ("GPU")
+
+| Modül | Görev |
+|---|---|
+| `vga_timing` | 640x480@60. 50 MHz saatten 2'ye bölünmüş **pixel enable** (ayrı saat üretme). H: 640/16/96/48 (toplam 800), V: 480/10/2/33 (toplam 525), senkronlar negatif polarite. |
+| `text_renderer` | 80x30 hücre, hücre 8x16 piksel. text_ram'den karakter, attr_ram'den renk, font_rom'dan satır okur. Pipeline gecikmesini hsync/vsync'i de geciktirerek dengeler. |
+| `text_ram` / `attr_ram` | Her biri 2400 bayt, çift portlu M9K RAM (bir port renderer, bir port cmd_decoder). Attr baytı: `[7:4]` arka plan, `[3:0]` ön plan (renk derinliği karta göre indirgenir). |
+| `font_rom` | 256 karakter × 16 satır = 4 KB, `.mif` dosyasından. **Lisansı açık bir font kullan** (ör. açık lisanslı bir 8x16 bitmap font) ve lisansı `docs/`'a not et. Kutu çizme / blok karakterleri olsun (top, snake için). |
+| `spi_slave` | Mod 0 (CPOL=0, CPHA=0), MSB önce. SCK/MOSI/NSS 50 MHz ile **2 FF senkronize edilip örneklenir** (ayrı clock domain yok; bu yüzden SCK ≤ 6 MHz). Her baytta MISO'dan tuş FIFO'sunun başı gönderilir (boşsa 0x00). |
+| `cmd_decoder` | SPI bayt akışını komutlara çevirir (bölüm 3). |
+| `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
+| `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
+| `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
+| `buzzer` çıkışı | Kart açılışta ötüyor; `top` buzzer pinini sürekli pasif seviyede tutar (pin ve aktif seviye şemadan doğrulanacak). |
+| GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
+
+**Renk:** Kartın VGA çıkışının kanal başına bit sayısı şemadan doğrulanacak.
+Tek bit ise 8 renk paleti kullanılır (attr'nin alt 3 biti). Kod `COLOR_BITS`
+parametresiyle her iki durumu desteklemeli.
+
+**Dil:** GPU'nun tamamı **Verilog-2001** ile elle yazılır. VHDL, HLS, Nios II ya
+da hazır Quartus IP çekirdeği (MegaWizard RAM/FIFO/PLL dahil) kullanılmaz. RAM ve
+ROM'lar Quartus'un M9K'ya çıkarabileceği inference kalıplarıyla yazılır.
+
+### 2.1.1 Grafik modu ve 3D küp (`cube` komutu)
+
+Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu yüzden
+**düşük çözünürlüklü, çift tamponlu** bir grafik katmanı eklenir:
+
+- **Çözünürlük:** 160x120, piksel başına 4 bit (palet indeksi), her piksel ekranda
+  4x4 büyütülür. Tampon başına 9,6 KB, iki tampon (ön/arka) ≈ 17 M9K.
+- **Modlar:** 0 = sadece metin, 1 = sadece grafik, 2 = grafik + metin bindirme
+  (boşluk olmayan karakterler grafiğin üstüne çizilir; FPS ve "q: çıkış" için).
+- **Rasterizer (donanım):** Arka tampona çizer, 50 MHz'de saat başına 1 piksel:
+  - `GFX_CLEAR`: arka tamponu tek renge boyar (~0,4 ms).
+  - `LINE`: Bresenham çizgi.
+  - `TRI`: düz renkli dolu üçgen (sınır kutusu + kenar fonksiyonları, artımlı
+    toplama ile; çarpıcı gerekmez). Kenar paylaşan üçgenlerde boşluk/çift çizim
+    olmaması için "top-left" doldurma kuralı uygulanır.
+  - `SWAP`: bir sonraki vsync'te ön/arka tamponu değiştirir (yırtılma olmaz).
+- **Komut FIFO'su:** Rasterizer bir üçgeni yüzlerce mikrosaniyede çizerken SPI yeni
+  komut gönderebilir. Bu yüzden 256 baytlık bir komut FIFO'su vardır. STM32,
+  `GFX_STATUS` ile FIFO doluluğunu ve bekleyen SWAP'ı kontrol etmeden FIFO'yu taşırmaz.
+- **İş bölümü (gerçek GPU'lardaki gibi):** STM32 = köşe noktası işleme (3D döndürme,
+  perspektif izdüşümü, arka yüz eleme), FPGA = rasterleştirme ve görüntüleme.
+- **`cube` uygulaması (STM32):** 8 köşe, 6 yüz × 2 üçgen. FPU ile X ve Y eksenleri
+  etrafında döndürme, perspektif izdüşümü, arka yüz eleme (izdüşümü alınmış
+  üçgenin 2D çapraz çarpımının işaretiyle; küp dışbükey olduğu için derinlik
+  tamponu gerekmez). Her yüz sabit bir renkte: kırmızı, yeşil, mavi, sarı,
+  camgöbeği, mor. Hedef 60 FPS, kare hızı SWAP ile senkronlanır.
+  Seçenekler: `cube -w` tel kafes (LINE ile), `q` çıkış (metin moduna dön).
+  Ok tuşları dönme hızını/yönünü değiştirir.
+- **Erişim:** Uygulama grafik komutlarını `/dev/gfx` aygıt dosyasına `write()` ile
+  paket olarak yazar ("her şey dosyadır" ilkesi). `/dev/gfx` açıkken tty ekrana çizmez.
+- **Ekran koruyucu (opsiyonel):** Klavyeye 60 sn dokunulmazsa `cube` otomatik
+  başlar, ilk tuşta metin ekranı geri gelir.
+
+**FPGA bellek bütçesi (tahmin; Quartus raporuyla doğrulanacak):**
+
+| Blok | M9K |
+|---|---|
+| text_ram + attr_ram (2 × 2400 B) | ~6 |
+| font_rom (4 KB) | ~4 |
+| Grafik ön + arka tampon (2 × 9,6 KB) | ~17 |
+| Komut FIFO + tuş FIFO | ~2 |
+| **Toplam** | **~29 / 46** |
+
+### 2.2 STM32 tarafı (TermOS)
+
+- **Dil bölümü (ZORUNLU):**
+  - **ARM Thumb-2 assembly** (GNU as, `.S` dosyaları): açılış kodu ve vektör tablosu,
+    saat kurulumu, **çekirdeğin tamamı** (zamanlayıcı, bağlam değişimi/PendSV, SysTick,
+    SVC girişi ve dağıtıcısı, `os_sleep/yield`, mutex, semafor, mesaj kuyruğu, sabit
+    bloklu bellek ayırıcı, hata/panik işleyicileri) ve **bütün sürücüler** (gpio, spi,
+    gpu, gfx, kbd, flash, led, button, accel).
+  - **C (C11):** tty/ANSI, VFS, devfs, procfs, TermFS, snapshot mantığı, syscall
+    kütüphanesi, shell, edit, top, cube ve diğer uygulamalar.
+  - Sınır: C, assembly fonksiyonlarını AAPCS çağrı kuralıyla çağırır; her assembly
+    fonksiyonunun C prototipi `include/` altında bir başlıkta durur.
+- **Araç zinciri:** `arm-none-eabi-gcc` (C ve `.S`) + Makefile. **HAL yok.**
+  C tarafı CMSIS başlıklarını kullanabilir; assembly tarafı register adreslerini
+  `include/stm32f407_regs.inc` dosyasındaki `.equ` tanımlarından alır (değerler
+  RM0090 referans kılavuzundan, her birinin yanına bölüm numarası yazılır).
+  Yükleme: kart üstü ST-LINK ile `st-flash` veya OpenOCD.
+- **Saat:** 8 MHz HSE → PLL → 168 MHz SYSCLK, APB1 42 MHz, APB2 84 MHz.
+- **Çekirdek:**
+  - En fazla 8 görev, statik TCB ve statik yığınlar (varsayılan 1 KB; shell ve
+    editör 2 KB).
+  - SysTick 1 kHz tick; bağlam değişimi **PendSV** (en düşük öncelik) ile.
+  - Öncelikli round-robin. `os_sleep(ms)`, `os_yield()`, mutex, sayan semafor,
+    sabit boyutlu mesaj kuyruğu. Boşta görevi `WFI` yapar.
+  - FPU bağlamı: tembel yığınlama açık, EXC_RETURN'e göre FPU yazmaçlarını sakla.
+  - Yığın taşması kontrolü (yığın sonunda kanarya değeri).
+  - HardFault olursa ekrana "panik ekranı" (mavi arka plan, yazmaç dökümü).
+- **Sürücüler:** `gpu` (SPI2 + mutex; tüm ekran erişimi buradan), `kbd`
+  (KEY_IRQ → EXTI → kuyruk; scancode set 2 → ASCII, ABD düzeni; Shift, Ctrl,
+  Caps Lock, oklar, Home/End, Delete), `flash` (sektör silme/yazma), `led`,
+  `button`, `accel` (kart üstü LIS3DSH, SPI1).
+- **Uygulamalar:** `shell`, `edit` (metin editörü), `top`, opsiyonel `snake`.
+  Ayrıntılar bölüm 2.3'te.
+
+### 2.3 TermOS işletim sistemi tasarımı
+
+Katmanlar (alttan üste):
+
+```
+ Uygulamalar (ayrıcalıksız)  shell · edit · top · scriptler (/etc/rc)
+ ─────────────── SVC sistem çağrısı sınırı ───────────────
+ tty / konsol    satır disiplini (kanonik/ham) + ANSI ayrıştırıcı → gpu
+ VFS             mount tablosu, dosya tanımlayıcıları (fd), yol çözümleme
+   ├─ TermFS  "/"     RAM'de çalışan FS + flash snapshot
+   ├─ devfs   "/dev"  gfx, led_*, accel, tty, null
+   └─ procfs  "/proc" tasks, uptime, meminfo, fs
+ Çekirdek        zamanlayıcı, senkronizasyon, sabit bloklu ayırıcı
+ Sürücüler       gpu, kbd, led, button, accel, flash
+```
+
+#### 2.3.1 Ayrıcalık modeli ve sistem çağrıları (SVC)
+- Çekirdek ve kesmeler **ayrıcalıklı** (MSP), uygulama görevleri **ayrıcalıksız
+  thread modu** (PSP) çalışır (`CONTROL.nPRIV = 1`).
+- Uygulamalar çekirdeğe yalnızca `svc #n` ile girer. SVC handler, numarayı yığına
+  kaydedilmiş PC'nin 2 bayt gerisindeki komuttan okur; argümanlar R0–R3'te,
+  dönüş değeri yığındaki R0'a yazılır.
+- Kullanıcı tarafı ince bir kütüphane: `lib/syscall.h` (`sys_open`, ...).
+- Engelleyen çağrılar (ör. tuş bekleyen `read`) görevi BLOCKED durumuna alır.
+- Sistem çağrıları tablosu (numaralar sabit, değişirse burada güncelle):
+
+| No | Çağrı | No | Çağrı |
+|---|---|---|---|
+| 0 | `exit()` | 9 | `mkdir(path)` |
+| 1 | `sleep(ms)` | 10 | `unlink(path)` (boş klasör de) |
+| 2 | `yield()` | 11 | `rename(old, new)` |
+| 3 | `getpid()` | 12 | `stat(path, *st)` |
+| 4 | `open(path, flags)` | 13 | `readdir(fd, *ent)` |
+| 5 | `close(fd)` | 14 | `chdir(path)` / 15 `getcwd(buf, n)` |
+| 6 | `read(fd, buf, n)` | 16 | `sync()` |
+| 7 | `write(fd, buf, n)` | 17 | `tty_mode(mode)` (kanonik/ham) |
+| 8 | `lseek(fd, off, whence)` | 18 | `uptime_ms()` |
+
+- Opsiyonel: MPU ile her görevin yığın sonuna koruma bölgesi.
+
+#### 2.3.2 tty / konsol
+- fd 0/1/2 her görevde `/dev/tty`'ye açık başlar.
+- **Kanonik mod:** satır tamponlu, yankı (echo), backspace; Enter'da satır teslim.
+  Shell bunu kullanır. **Ham mod:** her tuş anında, yankı yok. Editör/oyun kullanır.
+- Özel tuşlar tek bayta eşlenir: oklar ve Ctrl+harf (Ctrl+S=0x13, Ctrl+Q=0x11 vb.).
+- Çıkış tarafında ANSI alt kümesi ayrıştırılıp GPU komutlarına çevrilir:
+  `ESC[2J` temizle, `ESC[H` / `ESC[r;cH` imleç konumu, `ESC[K` satır sonunu sil,
+  `ESC[0m`, `ESC[30–37m`, `ESC[40–47m` renkler, `ESC[?25l/h` imleç gizle/göster.
+  `\n`, `\r`, `\b`, `\t` ve satır sonunda otomatik scroll desteklenir.
+- Uygulamalar GPU'yu **asla doğrudan** çağırmaz; sadece tty'ye yazar.
+
+#### 2.3.3 VFS
+- `struct vfs_ops { lookup, create, mkdir, unlink, rename, read, write,
+  truncate, readdir, stat }`. Her FS bu tabloyu doldurur.
+- Mount tablosu: en uzun önek eşleşmesi (`/dev/...` → devfs, gerisi → TermFS).
+- Görev başına 8 fd; fd = {vnode, offset, flags}. Bayraklar: O_RDONLY, O_WRONLY,
+  O_RDWR, O_CREAT, O_TRUNC, O_APPEND.
+- Yol çözümleme: mutlak ve göreli yollar, `.` ve `..`, görev başına çalışma dizini.
+  Ad en fazla 27 karakter, yol en fazla 128 karakter.
+- **devfs:** `gfx` (grafik komut paketleri, bkz. 2.1.1), `led_green|orange|red|blue` (yaz "on"/"off", oku durum),
+  `accel` (oku "x y z"), `tty`, `null`.
+- **procfs** (salt okunur, okunduğunda metin üretir): `tasks`, `uptime`,
+  `meminfo`, `fs` (blok kullanımı, son sync sırası). `ps` ve `df` komutları
+  bu dosyaları okuyarak çalışır.
+
+#### 2.3.4 TermFS (kendi dosya sistemimiz)
+Fikir: FS **tamamen RAM'de** bir "disk görüntüsü" olarak yaşar; kalıcılık,
+bu görüntünün flash'a **snapshot** olarak yazılmasıyla sağlanır.
+
+- **Görüntü:** CCM RAM'de 48 KB (`0x10000000`), 512 baytlık 96 blok:
+
+```
+ blok 0     süper blok: magic "TMFS", sürüm, blok sayısı, inode sayısı, kök inode
+ blok 1     blok bitmap'i (hangi veri blokları dolu)
+ blok 2–5   inode tablosu: 64 inode × 32 bayt
+ blok 6–95  veri blokları (90 × 512 B ≈ 45 KB)
+```
+- **Inode (32 B):** tür (boş/dosya/klasör), boyut, 12 doğrudan blok numarası
+  (uint16) → en büyük dosya 6 KB. Zaman damgası yok (kartta RTC kristali yok).
+- **Klasör:** veri blokları 32 baytlık girdilerden oluşur: `{inode uint16, ad[28], pad}`.
+  Kök klasör inode 0. Her klasörde `.` ve `..` girdileri vardır.
+- **Kalıcılık (snapshot):**
+  - Flash sektör 10 (`0x080C0000`) ve sektör 11 (`0x080E0000`), her biri 128 KB,
+    **yalnızca FS'e ayrılır**. Linker script FLASH uzunluğunu **768 KB** yapar
+    ki kod bu sektörlere taşmasın.
+  - Snapshot = başlık `{magic "TSNP", sıra no (uint32), uzunluk, CRC32}` + görüntü.
+  - `sync`: daha eski sıra numaralı sektörü sil, görüntüyü yaz, geri okuyup
+    doğrula, en son başlığı yaz (başlık en son yazılır, yarım yazım geçersiz kalır).
+  - Açılış: iki sektörün başlık + CRC'sini kontrol et, geçerli olan en yeni
+    snapshot'ı yükle. İkisi de geçersizse **formatla** ve varsayılan dosyaları oluştur.
+  - Otomatik sync: görüntü "kirli" ise ve son yazmadan beri en az 30 sn geçtiyse
+    (flash ömrü ~10 bin silme/sektör; sık yazma yok).
+  - Uyarı: tek bankalı flash'ta sektör silinirken flash'tan kod okuma durur, OS
+    1–2 sn kadar donabilir (VGA görüntüsü FPGA'da olduğu için ekran bozulmaz).
+    Sync sırasında durum satırında "syncing..." göster. Süreyi ölç ve belgele.
+- **Taşınabilir çekirdek:** TermFS'in mantığı (`fs/termfs.c`) donanımdan bağımsız
+  yazılır; blok erişimi ve flash işlemleri bir arayüzden geçer. Böylece **PC'de
+  gcc ile birim testi** yapılır (formatla, yaz/oku, klasör, dolu disk, bozuk
+  snapshot ve yarım yazım senaryoları).
+- **İlk açılış dosyaları:** `/etc/rc` (açılış scripti), `/etc/motd` (karşılama
+  yazısı), `/home/`, `/home/readme.txt`.
+
+#### 2.3.5 Bellek bütçesi
+| Bölge | Kullanım |
+|---|---|
+| CCM 64 KB | TermFS görüntüsü 48 KB + 16 KB görev yığınları |
+| SRAM 128 KB | çekirdek verisi, TCB'ler, fd tabloları, sabit bloklu ayırıcı (32 KB), editör tamponu (8 KB), tty tamponları |
+
+CCM'ye DMA erişemez; bu projede DMA kullanılmadığı için sorun değil.
+`malloc` yok; dinamik ihtiyaçlar sabit bloklu ayırıcıdan (`kmem_alloc`) karşılanır.
+
+#### 2.3.6 Shell
+- İstem: `termos:/home$ `. Satır düzenleme ve 8 komutluk geçmiş.
+- Komut tablosu yapısı (ad, açıklama, fonksiyon) ile kolay genişleme.
+- Komutlar: `help, clear, ls, cd, pwd, cat, echo, mkdir, rm, mv, touch, edit, cube,
+  sync, df, ps, top, uptime, free, led, accel, color, panic, reboot`.
+- Yönlendirme: `echo merhaba > a.txt`, `>>` ekleme.
+- Scriptler: `sh dosya.sh` satır satır çalıştırır, `#` yorum satırıdır.
+  Açılışta `/etc/rc` otomatik çalışır. Derlenmiş program yükleme **yok** (kapsam dışı).
+
+#### 2.3.7 Metin editörü (`edit`)
+- nano benzeri, tam ekran, ham tty modu. Üstte dosya adı ve "değişti" işareti,
+  altta kısayol satırı.
+- Tampon: satır dizisi veya gap buffer; en fazla 6 KB (TermFS dosya sınırı).
+- Tuşlar: oklar, Home/End, Backspace, Delete, Enter, **Ctrl+S** kaydet,
+  **Ctrl+Q** çık (kaydedilmemişse sor). Ekran kaydırma (dosya 28 satırdan uzunsa).
+- Kaydet = dosyayı O_TRUNC ile yaz; kalıcılık için sonraki sync beklenir.
+
+## 3. SPI komut protokolü (STM32 = master)
+
+Her komut: `[opcode][argümanlar...]`. NSS bir komutun tamamı boyunca düşük kalır.
+
+| Opcode | Ad | Argümanlar | Açıklama |
+|---|---|---|---|
+| 0x00 | NOP | – | Sadece tuş okumak için (MISO'dan tuş gelir) |
+| 0x01 | PUTC_AT | x, y, ch, attr | Tek hücreye yaz |
+| 0x02 | WRITE | x, y, attr, len, ch[len] | Satıra ardışık yaz (len ≤ 80) |
+| 0x03 | CLEAR | attr | Tüm ekranı boşluk + attr ile doldur |
+| 0x04 | SCROLL | n | n satır yukarı kaydır (donanımsal ofset), yeni satırları temizle |
+| 0x05 | CURSOR | x, y, mode | mode: 0 gizli, 1 sabit, 2 yanıp sönen |
+| 0x06 | FILL_RECT | x, y, w, h, ch, attr | Dikdörtgen doldur (pencereler, oyun) |
+| 0x07 | STATUS | – | MISO'dan sürüm/ID baytı döner (bağlantı testi) |
+| 0x10 | GFX_MODE | mode | 0 metin, 1 grafik, 2 grafik + metin bindirme |
+| 0x11 | GFX_CLEAR | color | Arka tamponu temizle |
+| 0x12 | LINE | x0, y0, x1, y1, color | Arka tampona çizgi |
+| 0x13 | TRI | x0, y0, x1, y1, x2, y2, color | Arka tampona dolu üçgen |
+| 0x14 | SWAP | – | Sonraki vsync'te tamponları değiştir |
+| 0x15 | GFX_STATUS | – | MISO: bit0 komut FIFO'su yarıdan fazla dolu, bit1 SWAP bekliyor, bit2 rasterizer meşgul |
+
+Grafik koordinatları 0–159 / 0–119 arasındadır. Dışarı taşan çizimler kırpılır
+(clipping), hata vermez. Grafik komutları (0x11–0x14) komut FIFO'suna girer;
+metin komutları anında işlenir.
+
+Tuş okuma: STM32, KEY_IRQ yüksekken NOP göndererek FIFO'yu boşaltır.
+Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte değiştir.
+
+## 4. Donanım bağlantısı
+
+| Sinyal | STM32 pini | FPGA pini |
+|---|---|---|
+| SPI2_SCK | PB13 | TODO |
+| SPI2_MISO | PB14 | TODO |
+| SPI2_MOSI | PB15 | TODO |
+| NSS (GPIO) | PB12 | TODO |
+| KEY_IRQ | PB11 (EXTI) | TODO |
+| GND | GND | GND (**mutlaka ortak**) |
+
+- SPI1 (PA5/6/7) kart üstü ivmeölçere bağlı olduğu için GPU'ya **SPI2** kullanılır.
+  PB11–PB15'in Discovery kartta boş olduğunu UM1472 kullanıcı kılavuzundan doğrula.
+- İki taraf 3.3 V LVTTL. Kısa kablo kullan, ilk testlerde SCK'yi düşük tut (≈1 MHz),
+  sonra 5.25 MHz'e (APB1 42 MHz / 8) çıkar.
+
+### ⚠️ Pin kuralı
+**FPGA pin numaralarını ASLA tahmin etme veya uydurma.** A-C4E6'nın pin listesi
+kullanıcının elindeki şemadan/satıcı dokümanından gelecek. Bilinmeyen pinleri
+`fpga/quartus/pins.tcl` içinde `TODO` bırak ve kullanıcıdan iste. Yanlış pin
+kartı bozabilir. Aynı kural STM32 için de geçerli: kullanılan her pinin kartta
+başka bir bileşene bağlı olmadığını kontrol et ve kontrol ettiğini belirt.
+
+## 5. Klasör yapısı
+
+```
+fpga/rtl/       Verilog-2001 kaynakları (bir modül = bir dosya)
+fpga/sim/       testbench'ler (*_tb.v), Icarus Verilog ile çalışır
+fpga/quartus/   proje dosyaları, pins.tcl, font .mif
+stm32/          Makefile, linker script, startup
+stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
+stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
+stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, ANSI ayrıştırıcı, satır disiplini)
+tools/          yardımcı scriptler (font → .mif vb.)
+docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, TERMFS.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
+.claude/        hook ayarı (prompt günlüğü otomasyonu)
+```
+
+## 6. Kodlama kuralları
+
+- **Verilog:** Verilog-2001, senkron tasarım, tek saat (`clk_50m`), aktif düşük
+  `rst_n`. `always @(*)` içinde latch oluşturma. Parametreler `localparam`/`parameter`.
+  Modül başına testbench yaz; testbench kendini kontrol etsin (PASS/FAIL yazdırsın).
+- **C:** C11, `-Wall -Wextra -Werror`, dinamik bellek (`malloc`) yok. Register
+  erişimi CMSIS isimleriyle. Kesme içinde uzun iş yapma.
+- **Assembly:** `.syntax unified`, `.thumb`, `.S` uzantısı (C ön işlemcisinden geçer).
+  - AAPCS'e uy: R0–R3 argüman/dönüş, R4–R11 korunur, yığın 8 bayt hizalı.
+  - Her fonksiyonun başında yorum bloğu: ne yapar, girdiler, çıktılar, bozduğu
+    yazmaçlar, kesmeye karşı güvenli mi.
+  - C ile paylaşılan sabitler ve yapı ofsetleri (TCB alanları, syscall numaraları,
+    hata kodları) **tek bir başlıkta** (`include/kernel_layout.h`) `#define` olarak
+    tanımlanır; hem C hem `.S` bunu include eder. C yapıları için `_Static_assert`
+    ile `offsetof` kontrolü yapılır ki ofsetler kaymasın.
+  - Atomik işlemler için `LDREX/STREX` veya kısa kritik bölgelerde `CPSID/CPSIE`.
+  - Sihirli sayı yok; `.equ` ile adlandır.
+  - Assembly modülleri PC'de test edilemediği için çekirdekte bir **`ktest`
+    öz-test komutu** bulunur (zamanlayıcı, sleep, mutex, semafor, kuyruk, ayırıcı);
+    sonuçları PASS/FAIL olarak ekrana yazar.
+- Tanımlayıcılar İngilizce, yorumlar Türkçe olabilir.
+- Her aşama derlenebilir ve test edilebilir halde bitmeli.
+
+## 7. Çalışma biçimi (Claude Code için)
+
+1. Her aşamada **önce plan çıkar**, kullanıcı onaylayınca kodla.
+2. Doğrulayabildiğini doğrula: Verilog → Icarus simülasyonu, C → derleme,
+   donanımdan bağımsız C modülleri (TermFS, tty, VFS yol çözümleme) → `stm32/tests/`
+   altında PC'de birim testi (`make test`).
+3. Kullanıcı işletim sistemi ve dosya sistemi konularında yeni öğreniyor.
+   Yeni bir kavram içeren aşamada (SVC, VFS, inode, snapshot) kodlamadan önce
+   kavramı kısaca ve örnekle açıkla.
+4. **Donanımda çalıştığını iddia etme.** Monitörü ve kartı göremezsin. Donanım
+   sonucu için kullanıcıya neyi kontrol edeceğini (ne görmeli, hangi LED yanmalı)
+   açıkça yaz ve sonucu kullanıcıdan iste.
+5. Emin olmadığın bir şeyi (pin, register, zamanlama) "doğrulanmadı" diye işaretle.
+
+## 8. Prompt günlüğü (ZORUNLU)
+
+İki katmanlı günlük tutulur:
+
+1. **Ham kayıt — `docs/prompt_log_raw.md`:** Kullanıcının her prompt'u
+   `.claude/hooks/log_prompt.py` hook'u ile **otomatik** eklenir. Bu dosyayı
+   elle düzenleme.
+2. **Açıklamalı günlük — `docs/PROMPT_LOG.md`:** Bunu **sen** tutarsın.
+   Her anlamlı görevin (bir aşama, bir hata ayıklama, bir tasarım kararı)
+   sonunda, cevabını bitirmeden önce şablona uygun bir kayıt ekle:
+
+```markdown
+## [NNN] YYYY-AA-GG — Aşama X: <kısa başlık>
+- **Prompt:** <kullanıcının isteğinin 1-2 cümlelik özeti> (ham kayıt: #<no>)
+- **Amaç:** <bu adım neyi çözüyordu>
+- **YZ'nin yaptığı:** <oluşturulan/değişen dosyalar, önemli kararlar>
+- **Doğrulama:** <simülasyon/derleme sonucu; donanım için "kullanıcı onayı bekliyor" veya kullanıcının bildirdiği sonuç>
+- **Hatalar ve düzeltmeler:** <YZ'nin yanlış yaptığı veya eksik bıraktığı şeyler ve nasıl düzeltildiği; yoksa "yok">
+- **Prompt dersi:** <prompt'un iyi/kötü yanı; bir dahakine nasıl daha iyi yazılırdı>
+- **Durum:** ✅ tamam / ⚠️ kısmi / ❌ başarısız
+```
+
+Kurallar:
+- Sonuçları **dürüst** yaz. Başarısız denemeler ve YZ hataları da kaydedilir;
+  ödevin değeri burada.
+- Kullanıcı daha sonra donanım sonucunu bildirirse ilgili kaydın Doğrulama ve
+  Durum alanlarını güncelle.
+- Basit sorular ("şu dosya nerede?") için kayıt açma; ham kayıt yeterli.
+
+## 9. Yol haritası
+
+| Aşama | İçerik | Bitti sayılması için |
+|---|---|---|
+| 0 | Repo, araç zinciri, pin şablonu | Araçlar kurulu, `pins.tcl` TODO'lu |
+| 1 | VGA renk çubukları | Sim PASS + monitörde çubuklar |
+| 2 | Metin modu (sabit yazı) | Monitörde okunur yazı |
+| 3 | SPI slave + komut çözücü | Testbench PASS |
+| 4 | STM32 bare-metal + GPU sürücüsü | STM32 ekrana yazı basıyor |
+| 5 | Çekirdek (görevler, sleep, senkronizasyon) | 3 görev aynı anda ekranı güncelliyor |
+| 6 | PS/2 klavye uçtan uca | Tuşa basınca ekranda harf |
+| 7 | SVC sistem çağrıları + tty/konsol (ANSI) | Ayrıcalıksız görev `sys_write` ile renkli yazı basıyor |
+| 8 | VFS + devfs + procfs | `cat /proc/tasks`, `echo on > /dev/led_green` (geçici test komutuyla) |
+| 9 | TermFS (RAM) + PC birim testleri | `make test` PASS |
+| 10 | TermFS flash snapshot | Reset sonrası dosyalar duruyor |
+| 11 | Shell (dosya komutları, yönlendirme, scriptler, /etc/rc) | `ls`, `cat`, `echo >`, `sh` çalışıyor |
+| 12 | Metin editörü `edit` | Dosya açıp düzenleyip kaydetme, reset sonrası duruyor |
+| 13 | GPU ekstraları + panik ekranı + `top` | Yanıp sönen imleç, panik ekranı |
+| 14 | Grafik modu + rasterizer (FPGA) ve `cube` (STM32) | Monitörde renkli, dönen dolu küp |
+| 15 | Demo + dokümantasyon (+ opsiyonel snake, ekran koruyucu) | README, DEMO.md, AI_REPORT.md |
+
+Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` →
+MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
+(tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
+
+Güncel aşama: **1** (başlamak için `docs/PIN_CHECKLIST.md` bölüm 1–2 doldurulmalı)

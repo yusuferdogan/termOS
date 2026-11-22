@@ -1,0 +1,36 @@
+# Quartus uretilen dosyalar
+fpga/quartus/db/
+fpga/quartus/incremental_db/
+fpga/quartus/output_files/
+fpga/quartus/simulation/
+fpga/quartus/greybox_tmp/
+fpga/quartus/*.qws
+fpga/quartus/*.bak
+fpga/quartus/*_assignment_defaults.qdf
+
+# Icarus Verilog / GTKWave ciktilari
+*.vvp
+*.vcd
+*.fst
+*.lxt
+
+# STM32 derleme ciktilari
+stm32/build/
+
+# PC birim testi ciktilari
+stm32/tests/build/
+*.exe
+*.o
+*.d
+
+# Python
+__pycache__/
+*.pyc
+
+# Claude Code kisisel ayarlari
+.claude/settings.local.json
+
+# Isletim sistemi / editor
+Thumbs.db
+desktop.ini
+.vscode/
