@@ -71,7 +71,9 @@ Kartta ayrı bir reset butonu yok.
 - [x] Seri port: RS232 (MAX232 + DB9). STM32'ye doğrudan bağlanmaz.
 - [ ] Buzzer (✅ pin 141 olduğu donanımda görüldü): pin boştayken sürekli ötüyor,
       1 sürülünce tam ötüyor, **0 sürülünce ses azalıyor ama kesilmiyor**
-      (kullanıcı gözlemi). Tamamen susturmanın yolu (jumper J1?) araştırılıyor.
+      (kullanıcı gözlemi). J1 jumper'ı buzzer'la ilgili değil: pinlerinde "5V", "LCD"
+      (kullanıcı "LOC" okudu), "3.3V" yazıyor, yani LCD soketinin besleme seçimi;
+      kullanıcı tüm konumları denedi, buzzer değişmedi.
 - [ ] VGA hatlarındaki seri dirençlerin değeri bilinmiyor; parlaklık monitörde görülecek.
 - [ ] PS/2 hatlarının hangi gerilime çekildiği bilinmiyor (5 V olabilir; Aşama 6'dan önce ölçülecek).
 

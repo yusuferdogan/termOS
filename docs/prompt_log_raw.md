@@ -110,3 +110,9 @@ Hayır buzzer sürekli ötüyor. 2. bip yok kesintisiz tiz bir buzzer sesi var. 
 led yanarken susmuyor ama sesi azalıyor.
 ~~~~
 
+## #019 — 2026-11-22 16:22:29 (oturum 0d869941)
+
+~~~~text
+J1 pinlerinde 5V, LOC ve 3.3V yazıyor. Jumperiları her türlü denedim olmadı. gücü kesip açınca led yanmamaya başladı o testi yapamadım
+~~~~
+
