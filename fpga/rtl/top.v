@@ -1,28 +1,32 @@
-// top.v — TermOS GPU ust modulu (Asama 1: VGA test deseni)
+// top.v — TermOS GPU ust modulu (Asama 2: metin modu)
 //
-// Ekrana 8 dikey renk cubugu (her biri 80 piksel) ve 4 piksellik beyaz bir
-// cerceve cizer. Cubuk sirasi (soldan saga):
-//   beyaz, sari, camgobegi, yesil, mor, kirmizi, mavi, siyah
+// 80x30 hucreli metin ekrani uretir. Metin bellegi acilista
+// tools/make_bootscreen.py ile uretilen icerikle dolar (yazma portu Asama 3'te
+// SPI komut cozucusune baglanacak).
 //
 // Ayrica:
-//   - buzzer : kartin buzzer'i (BELL). Surekli BUZZER_OFF seviyesinde tutulur.
-//              DIKKAT: bu kartta FPGA buzzer'i tamamen SUSTURAMIYOR. Donanim
-//              testi: 0 = en yuksek ses, bosta = orta, 1 = en zayif (ince) ses.
-//              1 secildi; kalan ses icin bkz. docs/PIN_CHECKLIST.md.
-//   - led    : "tasarim calisiyor" gostergesi, 1 Hz yanip soner (LED aktif
-//              dusuk; 0 = yanar). Monitor baglanmadan FPGA'nin yuklendigini
-//              ve saatin calistigini gosterir.
+//   - btn_test_n : K5 (DEV-OE) butonu. Basiliyken (0) metin yerine Asama 1'in
+//                  renk cubuklari gosterilir (monitor/sinyal testi).
+//   - buzzer     : kartin buzzer'i (BELL). Surekli BUZZER_OFF seviyesinde tutulur.
+//                  DIKKAT: bu kartta FPGA buzzer'i tamamen SUSTURAMIYOR. Donanim
+//                  testi: 0 = en yuksek ses, bosta = orta, 1 = en zayif (ince) ses.
+//                  1 secildi; kalan ses icin bkz. docs/PIN_CHECKLIST.md.
+//   - led        : "tasarim calisiyor" gostergesi, 1 Hz yanip soner (LED aktif
+//                  dusuk; 0 = yanar).
 //
-// Boru hatti: vga_timing ciktilari (hsync, vsync, renk) tek bir kaydediciden
-// gecer; hepsi ayni 1 cevrim gecikir, dolayisiyla birbirine gore kaymaz.
+// Gecikme: text_renderer 3 cevrim, cikis kaydedicileri 1 cevrim; toplam 4.
+// Test deseni de ayni 4 cevrimden gecirilir, senkronlar renderer'dan alinir.
 
 module top #(
-    parameter COLOR_BITS     = 1,            // kanal basina bit (bu kartta 1)
-    parameter HEARTBEAT_HALF = 25_000_000,   // LED yari periyodu, saat cevrimi (0,5 sn)
-    parameter BUZZER_OFF     = 1'b1          // buzzer'in en zayif ottugu seviye (tam susmuyor; 0 daha yuksek, iki kez denendi)
+    parameter COLOR_BITS     = 1,                   // kanal basina bit (bu kartta 1)
+    parameter HEARTBEAT_HALF = 25_000_000,          // LED yari periyodu, saat cevrimi (0,5 sn)
+    parameter BUZZER_OFF     = 1'b1,                // buzzer'in en zayif ottugu seviye (tam susmuyor; 0 daha yuksek, iki kez denendi)
+    parameter FONT_FILE      = "font8x16.hex",      // Quartus proje klasorune gore
+    parameter TEXT_FILE      = "bootscreen.hex"
 ) (
     input  wire                  clk_50m,
     input  wire                  rst_n,      // K4 DEV-CLR butonu, basili = 0 (asenkron)
+    input  wire                  btn_test_n, // K5 DEV-OE butonu, basili = 0 (asenkron)
     output reg                   vga_hs,
     output reg                   vga_vs,
     output reg  [COLOR_BITS-1:0] vga_r,
@@ -31,11 +35,6 @@ module top #(
     output wire                  buzzer,
     output reg                   led
 );
-
-    localparam BAR_WIDTH    = 80;    // 640 / 8
-    localparam BORDER       = 4;
-    localparam H_VISIBLE    = 640;
-    localparam V_VISIBLE    = 480;
 
     // -----------------------------------------------------------------------
     // Reset senkronizasyonu: asenkron gir, senkron birak (2 FF).
@@ -51,9 +50,22 @@ module top #(
     end
 
     // -----------------------------------------------------------------------
+    // Test butonu senkronizasyonu (2 FF)
+    // -----------------------------------------------------------------------
+    reg [1:0] btn_sync;
+    wire      show_pattern = ~btn_sync[1];
+
+    always @(posedge clk_50m or negedge rst_sync_n) begin
+        if (!rst_sync_n)
+            btn_sync <= 2'b11;
+        else
+            btn_sync <= {btn_sync[0], btn_test_n};
+    end
+
+    // -----------------------------------------------------------------------
     // Zamanlama
     // -----------------------------------------------------------------------
-    wire       pix_en;
+    wire       pix_en;      // bu asamada kullanilmiyor (boru hatti her cevrim calisir)
     wire       hsync;
     wire       vsync;
     wire       visible;
@@ -72,42 +84,101 @@ module top #(
     );
 
     // -----------------------------------------------------------------------
-    // Test deseni
+    // Metin modu: bellek + font + renderer
     // -----------------------------------------------------------------------
-    // Cubuk numarasi = x / 80. Bolucu kullanmamak icin karsilastirma zinciri.
-    reg [2:0] bar;
-    always @(*) begin
-        if      (x < 1 * BAR_WIDTH) bar = 3'd0;
-        else if (x < 2 * BAR_WIDTH) bar = 3'd1;
-        else if (x < 3 * BAR_WIDTH) bar = 3'd2;
-        else if (x < 4 * BAR_WIDTH) bar = 3'd3;
-        else if (x < 5 * BAR_WIDTH) bar = 3'd4;
-        else if (x < 6 * BAR_WIDTH) bar = 3'd5;
-        else if (x < 7 * BAR_WIDTH) bar = 3'd6;
-        else                        bar = 3'd7;
-    end
+    wire [11:0] ram_addr;
+    wire [15:0] ram_data;
+    wire [11:0] font_addr;
+    wire [7:0]  font_data;
 
-    wire border = (x < BORDER) || (x >= H_VISIBLE - BORDER) ||
-                  (y < BORDER) || (y >= V_VISIBLE - BORDER);
+    text_ram #(
+        .INIT_FILE (TEXT_FILE)
+    ) u_text_ram (
+        .clk_50m (clk_50m),
+        .we      (1'b0),            // Asama 3: komut cozucu
+        .waddr   (12'd0),
+        .wdata   (16'd0),
+        .raddr   (ram_addr),
+        .rdata   (ram_data)
+    );
 
-    // Klasik renk cubugu sirasi: yesil en yavas, mavi en hizli degisir.
-    wire r_on = visible && (border || !bar[1]);
-    wire g_on = visible && (border || !bar[2]);
-    wire b_on = visible && (border || !bar[0]);
+    font_rom #(
+        .INIT_FILE (FONT_FILE)
+    ) u_font_rom (
+        .clk_50m (clk_50m),
+        .addr    (font_addr),
+        .data    (font_data)
+    );
 
+    wire                  txt_hs, txt_vs, txt_vis;
+    wire [COLOR_BITS-1:0] txt_r, txt_g, txt_b;
+
+    text_renderer #(
+        .COLOR_BITS (COLOR_BITS)
+    ) u_renderer (
+        .clk_50m    (clk_50m),
+        .rst_n      (rst_sync_n),
+        .hsync_in   (hsync),
+        .vsync_in   (vsync),
+        .visible_in (visible),
+        .x          (x),
+        .y          (y),
+        .ram_addr   (ram_addr),
+        .ram_data   (ram_data),
+        .font_addr  (font_addr),
+        .font_data  (font_data),
+        .hsync      (txt_hs),
+        .vsync      (txt_vs),
+        .visible    (txt_vis),
+        .r          (txt_r),
+        .g          (txt_g),
+        .b          (txt_b)
+    );
+
+    // -----------------------------------------------------------------------
+    // Test deseni: renderer ile ayni 3 cevrim geciktirilir
+    // -----------------------------------------------------------------------
+    wire pat_r, pat_g, pat_b;
+
+    test_pattern u_pattern (
+        .visible (visible),
+        .x       (x),
+        .y       (y),
+        .r       (pat_r),
+        .g       (pat_g),
+        .b       (pat_b)
+    );
+
+    reg [2:0] pat_d1, pat_d2, pat_d3;   // {r, g, b}
+
+    // -----------------------------------------------------------------------
+    // Cikis kaydedicileri (+1 cevrim)
+    // -----------------------------------------------------------------------
     always @(posedge clk_50m or negedge rst_sync_n) begin
         if (!rst_sync_n) begin
+            pat_d1 <= 3'b000;
+            pat_d2 <= 3'b000;
+            pat_d3 <= 3'b000;
             vga_hs <= 1'b1;
             vga_vs <= 1'b1;
             vga_r  <= {COLOR_BITS{1'b0}};
             vga_g  <= {COLOR_BITS{1'b0}};
             vga_b  <= {COLOR_BITS{1'b0}};
         end else begin
-            vga_hs <= hsync;
-            vga_vs <= vsync;
-            vga_r  <= {COLOR_BITS{r_on}};
-            vga_g  <= {COLOR_BITS{g_on}};
-            vga_b  <= {COLOR_BITS{b_on}};
+            pat_d1 <= {pat_r, pat_g, pat_b};
+            pat_d2 <= pat_d1;
+            pat_d3 <= pat_d2;
+            vga_hs <= txt_hs;
+            vga_vs <= txt_vs;
+            if (show_pattern) begin
+                vga_r <= {COLOR_BITS{pat_d3[2]}};
+                vga_g <= {COLOR_BITS{pat_d3[1]}};
+                vga_b <= {COLOR_BITS{pat_d3[0]}};
+            end else begin
+                vga_r <= txt_r;
+                vga_g <= txt_g;
+                vga_b <= txt_b;
+            end
         end
     end
 
@@ -132,8 +203,5 @@ module top #(
             hb_cnt <= hb_cnt + 25'd1;
         end
     end
-
-    // pix_en bu asamada ust modulde kullanilmiyor (Asama 2'de renderer kullanacak).
-    wire unused_pix_en = pix_en;
 
 endmodule

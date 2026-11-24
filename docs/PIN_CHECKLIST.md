@@ -46,7 +46,7 @@ DEV-CLR / DEV-OE butonları var, SDRAM yok. O şemadaki hiçbir bilgi kullanılm
 | K2 | P90 | 90 | 📋 baskı | Saat giriş pini (yalnızca giriş) |
 | K3 | P91 | 91 | 📋 baskı | Saat giriş pini (yalnızca giriş) |
 | K4 | DEV-CLR P87 | 87 | ✅ donanım | **Basılı = 0.** Projede `rst_n` olarak kullanılıyor |
-| K5 | DEV-OE P86 | 86 | ✅ donanım | Basılı = 0 |
+| K5 | DEV-OE P86 | 86 | ✅ donanım | Basılı = 0. Projede `btn_test_n`: basılıyken renk çubukları gösterilir |
 
 Kartta ayrı bir reset butonu yok.
 
@@ -57,6 +57,7 @@ Kartta ayrı bir reset butonu yok.
 | `clk_50m` | CLK_50M P23 | 23 | CLK1 (saat girişi) | ✅ donanım | |
 | `rst_n` | K4 DEV-CLR P87 | 87 | G/Ç, çift amaçlı: DEV_CLRn | ✅ donanım | Basılı = 0 |
 | `led` | D8 P84 | 84 | G/Ç | ✅ donanım | **0 = yanar.** Kalp atışı, 1 Hz |
+| `btn_test_n` | K5 DEV-OE P86 | 86 | G/Ç, çift amaçlı: DEV_OE | ✅ donanım | Basılı = 0 |
 | `buzzer` | BELL P141 | 141 | G/Ç | ✅ donanım | 0 = en yüksek ses, 1 = en zayıf (ince) ses; **tam susmuyor** |
 | `vga_hs` | VGA HS P142 | 142 | G/Ç | 📋 baskı | |
 | `vga_vs` | VGA VS P143 | 143 | G/Ç | 📋 baskı | |

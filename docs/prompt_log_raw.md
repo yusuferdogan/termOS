@@ -164,3 +164,15 @@ havyam yok neyse katlanacagız.VGA kablosu taktım daha doğrusu VGA monitorum o
 Benim kablo HDMI to VGA imiş Olmaz mı yani? D8 yanıp sönüyor. Monitor de yazı yok siyah ekran var. Evet doğru HDMI seçtik dönüştürüce USB yok sadece VGA ve hdmi uçları var
 ~~~~
 
+## #028 — 2026-11-24 21:10:04 (oturum 0d869941)
+
+~~~~text
+aşama 2'nin planını çıkar
+~~~~
+
+## #029 — 2026-11-24 21:11:47 (oturum 0d869941)
+
+~~~~text
+onaylıyorum hepsi önerdiğin gibi başla
+~~~~
+

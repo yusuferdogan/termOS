@@ -42,14 +42,15 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 |---|---|
 | `vga_timing` | 640x480@60. 50 MHz saatten 2'ye bölünmüş **pixel enable** (ayrı saat üretme). H: 640/16/96/48 (toplam 800), V: 480/10/2/33 (toplam 525), senkronlar negatif polarite. |
 | `text_renderer` | 80x30 hücre, hücre 8x16 piksel. text_ram'den karakter, attr_ram'den renk, font_rom'dan satır okur. Pipeline gecikmesini hsync/vsync'i de geciktirerek dengeler. |
-| `text_ram` / `attr_ram` | Her biri 2400 bayt, çift portlu M9K RAM (bir port renderer, bir port cmd_decoder). Attr baytı: `[7:4]` arka plan, `[3:0]` ön plan (renk derinliği karta göre indirgenir). |
-| `font_rom` | 256 karakter × 16 satır = 4 KB, `.mif` dosyasından. **Lisansı açık bir font kullan** (ör. açık lisanslı bir 8x16 bitmap font) ve lisansı `docs/`'a not et. Kutu çizme / blok karakterleri olsun (top, snake için). |
+| `text_ram` | 2400 hücre × 16 bit, çift portlu M9K RAM (okuma portu renderer, yazma portu cmd_decoder). Hücre = `{attr[7:0], karakter[7:0]}`, adres = satır × 80 + sütun; karakter ve renk tek yazmayla güncellenir (ayrı `attr_ram` yok). Attr: `[6:4]` arka plan, `[2:0]` yazı rengi; bit 2 = kırmızı, bit 1 = yeşil, bit 0 = mavi (klasik PC sırası; ANSI numaralarına çeviri tty'de). `[7]` ve `[3]` bu kartta kullanılmaz. Açılış içeriği `tools/make_bootscreen.py` ile üretilir. |
+| `font_rom` | 256 karakter × 16 satır = 4 KB. Font: **Spleen 8x16** (BSD 2-Clause, `docs/FONT_LICENSE.md`), yerleşim **CP437** (kutu çizme / blok karakterleri 0xB0–0xDF). İçerik `tools/font2hex.py` ile üretilen `font8x16.hex` dosyasından `$readmemh` ile yüklenir (`.mif` değil: aynı dosyayı hem simülasyon hem Quartus okur). |
 | `spi_slave` | Mod 0 (CPOL=0, CPHA=0), MSB önce. SCK/MOSI/NSS 50 MHz ile **2 FF senkronize edilip örneklenir** (ayrı clock domain yok; bu yüzden SCK ≤ 6 MHz). Her baytta MISO'dan tuş FIFO'sunun başı gönderilir (boşsa 0x00). |
 | `cmd_decoder` | SPI bayt akışını komutlara çevirir (bölüm 3). |
 | `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
 | `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
 | `buzzer` çıkışı | Buzzer (BELL, PIN_141) bu kartta FPGA'dan tamamen susturulamıyor (0 = en yüksek, boşta = orta, 1 = en zayıf ses). `top` pini sürekli 1'de tutar (`BUZZER_OFF`); kalan ses donanımda çözülür (bkz. `docs/PIN_CHECKLIST.md`). |
+| `test_pattern` | Aşama 1'in renk çubukları. K5 "DEV-OE" (PIN_86) basılıyken metin yerine gösterilir; monitörde "sinyal var mı" sorusunu metin modundan ayırmak için. |
 | `led` çıkışı | Kalp atışı: kart üstü LED1 (PIN_84, 0 = yanar) 1 Hz yanıp söner. Monitör olmadan FPGA'nın yüklendiğini ve saatin çalıştığını gösterir. |
 | GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
 
@@ -98,11 +99,11 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
 
 | Blok | M9K |
 |---|---|
-| text_ram + attr_ram (2 × 2400 B) | ~6 |
-| font_rom (4 KB) | ~4 |
+| text_ram (2400 × 16 bit) | 7 (Quartus raporu, Aşama 2) |
+| font_rom (4 KB) | 4 (Quartus raporu, Aşama 2) |
 | Grafik ön + arka tampon (2 × 9,6 KB) | ~17 |
 | Komut FIFO + tuş FIFO | ~2 |
-| **Toplam** | **~29 / 46** |
+| **Toplam** | **~30 / 46** |
 
 ### 2.2 STM32 tarafı (TermOS)
 
@@ -328,13 +329,13 @@ başka bir bileşene bağlı olmadığını kontrol et ve kontrol ettiğini beli
 ```
 fpga/           Makefile: `make sim` (testbench'ler), `make build` (Quartus + pin kontrolü), `make program` (JTAG, geçici)
 fpga/rtl/       Verilog-2001 kaynakları (bir modül = bir dosya)
-fpga/sim/       testbench'ler (*_tb.v), Icarus Verilog ile çalışır
-fpga/quartus/   project.tcl (projeyi kurar; .qpf/.qsf üretilir, repoya girmez), pins.tcl, .sdc, font .mif
+fpga/sim/       testbench'ler (*_tb.v) ve ortak monitör modeli (vga_checker.v), Icarus Verilog ile çalışır
+fpga/quartus/   project.tcl (projeyi kurar; .qpf/.qsf üretilir, repoya girmez), pins.tcl, .sdc, font8x16.hex, bootscreen.hex (`make gen` ile üretilir)
 stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
 stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, ANSI ayrıştırıcı, satır disiplini)
-tools/          yardımcı scriptler (check_pins.py, font → .mif vb.)
+tools/          yardımcı scriptler (check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
 docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, TERMFS.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
 .claude/        hook ayarı (prompt günlüğü otomasyonu)
 ```
@@ -430,4 +431,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **1** (pinler kart baskısından düzeltildi; buzzer seviyesi ve monitör kontrolü bekleniyor)
+Güncel aşama: **2** (Aşama 1 ve 2: simülasyon ve Quartus derlemesi tamam; ikisinin de monitör kontrolü, VGA girişli ekran ya da doğru yönlü dönüştürücü gelince yapılacak)

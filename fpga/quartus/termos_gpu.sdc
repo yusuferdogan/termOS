@@ -5,6 +5,8 @@ derive_clock_uncertainty
 
 # Reset butonu asenkron; top.v icinde 2 FF ile senkronize ediliyor.
 set_false_path -from [get_ports rst_n]
+# Test butonu asenkron; top.v icinde 2 FF ile senkronize ediliyor.
+set_false_path -from [get_ports btn_test_n]
 
 # Yavas / asenkron cikislar: zamanlama analizine girmez.
 set_false_path -to [get_ports {buzzer led}]

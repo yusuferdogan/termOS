@@ -1,6 +1,8 @@
 # fpga/Makefile — simulasyon, Quartus derlemesi ve karta yukleme
 #
+#   make gen       font ve acilis ekrani hex dosyalarini yeniden uret
 #   make sim       tum testbench'leri calistir (Icarus Verilog)
+#   make frame     simulasyondaki acilis karesini PNG'ye cevir (docs/img/stage2_boot.png)
 #   make build     Quartus projesini kur, derle, pinleri dogrula
 #   make program   derlenen tasarimi JTAG ile FPGA'ya yukle (gecici; flash'a yazmaz)
 #   make clean     uretilen dosyalari sil
@@ -25,18 +27,40 @@ PIN_REPORT := quartus/output_files/$(PROJECT).pin
 export TMP  := $(CURDIR)/$(SIM_BUILD)
 export TEMP := $(TMP)
 
-# Her testbench ve ihtiyac duydugu RTL dosyalari
-TB_vga_timing_tb := rtl/vga_timing.v
-TB_top_tb        := rtl/top.v rtl/vga_timing.v
-TESTBENCHES      := vga_timing_tb top_tb
+# Uretilen bellek icerikleri ($readmemh). Quartus bunlari proje klasorunden
+# (quartus/), testbench'ler fpga/ klasorunden "quartus/..." yoluyla okur.
+FONT_HEX   := quartus/font8x16.hex
+BOOT_HEX   := quartus/bootscreen.hex
+FONT_BDF   := ../tools/fonts/spleen-8x16.bdf
+HEX_FILES  := $(FONT_HEX) $(BOOT_HEX)
 
-.PHONY: sim build program clean $(TESTBENCHES)
+# Her testbench ve ihtiyac duydugu dosyalar
+TB_vga_timing_tb    := rtl/vga_timing.v
+TB_font_rom_tb      := rtl/font_rom.v
+TB_text_ram_tb      := rtl/text_ram.v
+TB_text_renderer_tb := sim/vga_checker.v rtl/text_renderer.v rtl/text_ram.v rtl/font_rom.v rtl/vga_timing.v
+TB_top_tb           := sim/vga_checker.v $(RTL)
+TESTBENCHES         := vga_timing_tb font_rom_tb text_ram_tb text_renderer_tb top_tb
+
+.PHONY: gen sim frame build program clean $(TESTBENCHES)
+
+gen: $(HEX_FILES)
+
+$(FONT_HEX): ../tools/font2hex.py $(FONT_BDF)
+	$(PYTHON) ../tools/font2hex.py $(FONT_BDF) $@
+
+$(BOOT_HEX): ../tools/make_bootscreen.py
+	$(PYTHON) ../tools/make_bootscreen.py $@
 
 sim: $(TESTBENCHES)
 	@echo "sim: tum testbench'ler PASS"
 
+# top_tb acilis karesini sim/build/boot_frame.ppm dosyasina doker
+frame: top_tb
+	$(PYTHON) ../tools/ppm2png.py $(SIM_BUILD)/boot_frame.ppm ../docs/img/stage2_boot.png
+
 # Bir testbench'i derle, calistir; ciktida PASS yoksa ya da FAIL varsa hata ver
-$(TESTBENCHES):
+$(TESTBENCHES): $(HEX_FILES)
 	@mkdir -p $(SIM_BUILD)
 	$(IVERILOG) -g2001 -Wall -o $(SIM_BUILD)/$@.vvp sim/$@.v $(TB_$@)
 	$(VVP) $(SIM_BUILD)/$@.vvp > $(SIM_BUILD)/$@.log
@@ -46,7 +70,7 @@ $(TESTBENCHES):
 
 build: $(SOF)
 
-$(SOF): $(RTL) quartus/project.tcl quartus/pins.tcl quartus/$(PROJECT).sdc
+$(SOF): $(RTL) $(HEX_FILES) quartus/project.tcl quartus/pins.tcl quartus/$(PROJECT).sdc
 	cd quartus && $(QUARTUS_SH) -t project.tcl
 	cd quartus && $(QUARTUS_SH) --flow compile $(PROJECT)
 	$(PYTHON) ../tools/check_pins.py quartus/pins.tcl $(PIN_REPORT)

@@ -59,6 +59,10 @@ assign_pin clk_50m   PIN_23    ;# baski: CLK_50M P23. Donanimda dogrulandi.
 # basili = 0 (donanimda dogrulandi). Bacak cift amacli (DEV_CLRn); Quartus'ta
 # "device-wide reset" secenegi kapali oldugu surece normal G/C'dir.
 assign_pin rst_n     PIN_87    ;# baski: K4 DEV-CLR P87
+# Test butonu: K5 "DEV-OE", basili = 0 (donanimda dogrulandi). Basiliyken metin
+# yerine renk cubuklari gosterilir. Bacak cift amacli (DEV_OE); "device-wide
+# output enable" secenegi kapali oldugu surece normal G/C'dir.
+assign_pin btn_test_n PIN_86   ;# baski: K5 DEV-OE P86
 
 # ---------------------------------------------------------------------------
 # VGA — baskida kanal basina tek pin var (COLOR_BITS = 1, 8 renk)

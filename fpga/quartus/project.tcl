@@ -14,7 +14,13 @@ set project_name termos_gpu
 set rtl_files {
     ../rtl/top.v
     ../rtl/vga_timing.v
+    ../rtl/text_renderer.v
+    ../rtl/text_ram.v
+    ../rtl/font_rom.v
+    ../rtl/test_pattern.v
 }
+# Bellek icerikleri (font8x16.hex, bootscreen.hex) bu klasorde durur ve RTL'deki
+# $readmemh cagrilariyla okunur; "make gen" ile yeniden uretilir.
 
 project_new -overwrite -family "Cyclone IV E" -part EP4CE10E22C8 $project_name
 
