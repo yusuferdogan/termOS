@@ -81,6 +81,8 @@ Kartta ayrı bir reset butonu yok.
       J1 jumper'ı buzzer'la ilgili değil (5V / LCD / 3.3V: LCD besleme seçimi).
       Tasarım pini 1'de tutuyor (`BUZZER_OFF = 1`). Kalan ses için donanım çözümü
       gerekiyor: buzzer'ın deliğini bantlamak (geri alınabilir) ya da buzzer'ı sökmek.
+      2026-11-24: 0 seviyesi tekrar denendi, daha yüksek çıktı (1 = en zayıf, iki kez
+      doğrulandı). 10 kat bant sesi yeterince kesmedi.
 - [ ] VGA hatlarındaki seri dirençlerin değeri bilinmiyor; parlaklık monitörde görülecek.
 - [ ] PS/2 hatlarının hangi gerilime çekildiği bilinmiyor (5 V olabilir; Aşama 6'dan önce ölçülecek).
 

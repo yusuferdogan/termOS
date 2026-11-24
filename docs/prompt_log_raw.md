@@ -146,3 +146,9 @@ eski CLAUDE.md'yi sil
 şu an buzzer çok ötüyor şu an buzzer pini 1 ise 0 yap 0 ise 1 yap
 ~~~~
 
+## #025 — 2026-11-24 21:02:28 (oturum 0d869941)
+
+~~~~text
+şu an daha çok ötüyor üzerine de 10 kat bant yapıştırdım
+~~~~
+
