@@ -122,3 +122,27 @@ J1 pinlerinde 5V, LOC ve 3.3V yazıyor. Jumperiları her türlü denedim olmadı
 Led yanarken en güçlü yanıp sönerken biraz daha tiz hiç yanmazken de sadece tiz kısık değil yani dayanılacak gibi değil acaba kısa devre mı var eski bir board bu
 ~~~~
 
+## #021 — 2026-11-24 20:57:30 (oturum c78bb841)
+
+~~~~text
+biz bu klasörde hiç session yapmadık mı yaa
+~~~~
+
+## #022 — 2026-11-24 20:58:12 (oturum c78bb841)
+
+~~~~text
+o oturumu bu klasöre taşıyabilir miyiz çünkü prompt notları için bu klasörde çalışamız gerekiyor demiştin sanki
+~~~~
+
+## #023 — 2026-11-24 20:59:02 (oturum c78bb841)
+
+~~~~text
+eski CLAUDE.md'yi sil
+~~~~
+
+## #024 — 2026-11-24 21:00:24 (oturum 0d869941)
+
+~~~~text
+şu an buzzer çok ötüyor şu an buzzer pini 1 ise 0 yap 0 ise 1 yap
+~~~~
+

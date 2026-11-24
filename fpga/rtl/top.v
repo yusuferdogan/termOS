@@ -19,7 +19,7 @@
 module top #(
     parameter COLOR_BITS     = 1,            // kanal basina bit (bu kartta 1)
     parameter HEARTBEAT_HALF = 25_000_000,   // LED yari periyodu, saat cevrimi (0,5 sn)
-    parameter BUZZER_OFF     = 1'b1          // buzzer'in en zayif ottugu seviye (tam susmuyor)
+    parameter BUZZER_OFF     = 1'b0          // buzzer pininin tutuldugu seviye (donanimda deneniyor; tam susmuyor)
 ) (
     input  wire                  clk_50m,
     input  wire                  rst_n,      // K4 DEV-CLR butonu, basili = 0 (asenkron)
