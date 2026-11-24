@@ -152,3 +152,15 @@ eski CLAUDE.md'yi sil
 şu an daha çok ötüyor üzerine de 10 kat bant yapıştırdım
 ~~~~
 
+## #026 — 2026-11-24 21:04:35 (oturum 0d869941)
+
+~~~~text
+havyam yok neyse katlanacagız.VGA kablosu taktım daha doğrusu VGA monitorum olmadıgı için bir ucu VGA diğer ucu HDMI olan bir kablo taktım deneyelim VGA yı
+~~~~
+
+## #027 — 2026-11-24 21:09:15 (oturum 0d869941)
+
+~~~~text
+Benim kablo HDMI to VGA imiş Olmaz mı yani? D8 yanıp sönüyor. Monitor de yazı yok siyah ekran var. Evet doğru HDMI seçtik dönüştürüce USB yok sadece VGA ve hdmi uçları var
+~~~~
+
