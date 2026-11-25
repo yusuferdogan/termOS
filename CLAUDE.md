@@ -326,11 +326,11 @@ Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte de
 | KEY_IRQ | PB11 (EXTI) | PIN_53 (J4 "P53") |
 
 FPGA pinleri J4 başlığının üst sırasında yan yana durur (seçim: 2026-11-25).
-Kablolar Aşama 4'te takılacak; donanımda henüz denenmedi. J4'ün 3,3 V pinleri
+SPI hatları (NSS, SCK, MOSI, MISO) Aşama 4'te donanımda doğrulandı (5,25 MHz); KEY_IRQ Aşama 6'da denenecek. J4'ün 3,3 V pinleri
 STM32'ye **bağlanmaz** (iki kart kendi beslemesini kullanır, yalnızca GND ortaktır).
 
 - SPI1 (PA5/6/7) kart üstü ivmeölçere bağlı olduğu için GPU'ya **SPI2** kullanılır.
-  PB11–PB15'in Discovery kartta boş olduğunu UM1472 kullanıcı kılavuzundan doğrula.
+  PB11–PB15 Discovery kartta boş (UM1472 Rev 3 tablo 5; PB10 mikrofon saati, kullanılmaz).
 - İki taraf 3.3 V LVTTL. Kısa kablo kullan, ilk testlerde SCK'yi düşük tut (≈1 MHz),
   sonra 5.25 MHz'e (APB1 42 MHz / 8) çıkar.
 
@@ -454,4 +454,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **4** (Aşama 1 ve 2 monitörde doğrulandı; Aşama 3 testbench'lerle tamam, 2026-11-25)
+Güncel aşama: **5** (Aşama 1, 2 ve 4 monitörde doğrulandı; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

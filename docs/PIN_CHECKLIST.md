@@ -107,11 +107,11 @@ Seçilen pinler (kullanıcı onayı, 2026-11-25): üst sıra, ortadaki GND'nin i
 
 | Sinyal | Yön (FPGA'ya göre) | FPGA pini | J4 baskısı | STM32 pini | Durum |
 |---|---|---|---|---|---|
-| `spi_nss` | giriş | 43 | P43 | PB12 | 📋 baskı |
-| `spi_mosi` | giriş | 46 | P46 | PB15 | 📋 baskı |
-| `spi_sck` | giriş | 50 | P50 | PB13 | 📋 baskı |
+| `spi_nss` | giriş | 43 | P43 | PB12 | ✅ donanım (Aşama 4: STM32 ile STATUS ve yazma, 5,25 MHz) |
+| `spi_mosi` | giriş | 46 | P46 | PB15 | ✅ donanım (Aşama 4: STM32 ile STATUS ve yazma, 5,25 MHz) |
+| `spi_sck` | giriş | 50 | P50 | PB13 | ✅ donanım (Aşama 4: STM32 ile STATUS ve yazma, 5,25 MHz) |
 | GND | – | – | P50 ile P51 arasındaki GND | GND | 📋 baskı |
-| `spi_miso` | çıkış (NSS pasifken yüksek empedans) | 51 | P51 | PB14 | 📋 baskı |
+| `spi_miso` | çıkış (NSS pasifken yüksek empedans) | 51 | P51 | PB14 | ✅ donanım (Aşama 4: STM32 ile STATUS ve yazma, 5,25 MHz) |
 | `key_irq` | çıkış | 53 | P53 | PB11 | 📋 baskı |
 
 - Üç girişte FPGA içi zayıf pull-up açık: STM32 bağlı değilken hatlar boşta

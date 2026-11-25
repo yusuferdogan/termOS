@@ -26,9 +26,9 @@ def main() -> None:
     prompt = (data.get("prompt") or "").strip()
     if not prompt:
         return
-    # Arka plan gorevi bittiginde Claude Code'un urettigi sistem bildirimleri
-    # kullanici prompt'u degildir; gunluge yazilmaz.
-    if prompt.startswith("<task-notification>"):
+    # Arka plan gorevi bittiginde ya da bir yardimci ajan rapor verdiginde Claude
+    # Code'un urettigi sistem mesajlari kullanici prompt'u degildir; gunluge yazilmaz.
+    if prompt.startswith(("<task-notification>", "<agent-message", "<system-reminder")):
         return
 
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
