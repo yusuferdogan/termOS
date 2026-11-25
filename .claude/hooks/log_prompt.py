@@ -26,6 +26,10 @@ def main() -> None:
     prompt = (data.get("prompt") or "").strip()
     if not prompt:
         return
+    # Arka plan gorevi bittiginde Claude Code'un urettigi sistem bildirimleri
+    # kullanici prompt'u degildir; gunluge yazilmaz.
+    if prompt.startswith("<task-notification>"):
+        return
 
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     log_dir = os.path.join(project_dir, "docs")
