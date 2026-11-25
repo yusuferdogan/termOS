@@ -176,3 +176,15 @@ aşama 2'nin planını çıkar
 onaylıyorum hepsi önerdiğin gibi başla
 ~~~~
 
+## #030 — 2026-11-25 12:09:01 (oturum 0d869941)
+
+~~~~text
+doğru dönüştürüyü aldım bir deneyelm mi
+~~~~
+
+## #031 — 2026-11-25 12:10:13 (oturum 0d869941)
+
+~~~~text
+ekran simsiyah hiç görüntü yok
+~~~~
+
