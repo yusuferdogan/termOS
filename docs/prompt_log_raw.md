@@ -206,3 +206,9 @@ dur geldiii usb tam takamamısıımm
 masaüstüne fgpa.jpg olarak kaydettım
 ~~~~
 
+## #035 — 2026-11-25 12:17:58 (oturum 0d869941)
+
+~~~~text
+K5 basınca çubuklar geliyor, K4 ekranı sildi ve sonra geri geldi bu arada buzzer cok fena otuyor yuksek ses ayarında mı
+~~~~
+
