@@ -325,3 +325,15 @@ aşama 6'nın planını çıkar
 onaylıyorum hepsi önerdiğin gibi başla, multimetrem yok
 ~~~~
 
+## #050 — 2026-11-25 15:54:19 (oturum 0d869941)
+
+~~~~text
+taktım yükle
+~~~~
+
+## #051 — 2026-11-25 15:55:29 (oturum 0d869941)
+
+~~~~text
+taktım. zaten henuz klavyem yok. usb/ps2 cevırıcı almam lazım
+~~~~
+
