@@ -89,7 +89,7 @@ Kartta ayrı bir reset butonu yok.
       değilse ekran simsiyah kalıyor. Fotoğrafta beyaz hafif pembemsi; nedeni belirsiz.
 - [ ] PS/2 hatlarının hangi gerilime çekildiği bilinmiyor (5 V olabilir; Aşama 6'dan önce ölçülecek).
 
-## 4. STM32 bağlantısı (SPI + KEY_IRQ) — henüz seçilmedi
+## 4. STM32 bağlantısı (SPI + KEY_IRQ)
 
 J4 başlığı (2 sıra) serbest pinleri dışarı veriyor. Baskıdaki sıra, soldan sağa:
 
@@ -100,11 +100,25 @@ J4 başlığı (2 sıra) serbest pinleri dışarı veriyor. Baskıdaki sıra, so
 - P88 ve P89'un yanında "CLK-IN" yazıyor: saat giriş pinleri, **yalnızca giriş**.
 - P58 aynı zamanda 1 numaralı DIP anahtarına bağlı (baskıda DIP sırası P58…P68).
 - Fotoğrafta başlıkta baskıdaki etiket sayısından bir sütun fazla pin var gibi
-  görünüyor (en soldaki iki sütun 3,3 V olabilir). **Kablo takmadan önce
-  multimetreyle 3,3 V ve GND pinleri doğrulanacak.**
+  görünüyor (en soldaki iki sütun 3,3 V olabilir). Kablolar takılırken pinler
+  **baskıdaki adlarına göre** bulunur (sayarak değil).
 
-SPI için 5 sinyal gerekiyor: 3 giriş (SCK, MOSI, NSS), 2 çıkış (MISO, KEY_IRQ).
-Seçim Aşama 3'te kullanıcı onayıyla yapılacak.
+Seçilen pinler (kullanıcı onayı, 2026-11-25): üst sıra, ortadaki GND'nin iki yanı.
+
+| Sinyal | Yön (FPGA'ya göre) | FPGA pini | J4 baskısı | STM32 pini | Durum |
+|---|---|---|---|---|---|
+| `spi_nss` | giriş | 43 | P43 | PB12 | 📋 baskı |
+| `spi_mosi` | giriş | 46 | P46 | PB15 | 📋 baskı |
+| `spi_sck` | giriş | 50 | P50 | PB13 | 📋 baskı |
+| GND | – | – | P50 ile P51 arasındaki GND | GND | 📋 baskı |
+| `spi_miso` | çıkış (NSS pasifken yüksek empedans) | 51 | P51 | PB14 | 📋 baskı |
+| `key_irq` | çıkış | 53 | P53 | PB11 | 📋 baskı |
+
+- Üç girişte FPGA içi zayıf pull-up açık: STM32 bağlı değilken hatlar boşta
+  kalıp rastgele komut üretmez (NSS = 1 pasif).
+- ⚠️ J4'ün **3,3 V pinleri STM32'ye bağlanmaz.** Yalnızca 5 sinyal ve GND.
+- STM32 tarafındaki pinlerin (PB11–PB15) Discovery kartta boş olduğu Aşama 4'te
+  UM1472'den doğrulanacak.
 
 ## 5. Kartta olup bu projede kullanılmayanlar
 

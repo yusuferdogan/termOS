@@ -44,15 +44,15 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 | `text_renderer` | 80x30 hücre, hücre 8x16 piksel. text_ram'den karakter, attr_ram'den renk, font_rom'dan satır okur. Pipeline gecikmesini hsync/vsync'i de geciktirerek dengeler. |
 | `text_ram` | 2400 hücre × 16 bit, çift portlu M9K RAM (okuma portu renderer, yazma portu cmd_decoder). Hücre = `{attr[7:0], karakter[7:0]}`, adres = satır × 80 + sütun; karakter ve renk tek yazmayla güncellenir (ayrı `attr_ram` yok). Attr: `[6:4]` arka plan, `[2:0]` yazı rengi; bit 2 = kırmızı, bit 1 = yeşil, bit 0 = mavi (klasik PC sırası; ANSI numaralarına çeviri tty'de). `[7]` ve `[3]` bu kartta kullanılmaz. Açılış içeriği `tools/make_bootscreen.py` ile üretilir. |
 | `font_rom` | 256 karakter × 16 satır = 4 KB. Font: **Spleen 8x16** (BSD 2-Clause, `docs/FONT_LICENSE.md`), yerleşim **CP437** (kutu çizme / blok karakterleri 0xB0–0xDF). İçerik `tools/font2hex.py` ile üretilen `font8x16.hex` dosyasından `$readmemh` ile yüklenir (`.mif` değil: aynı dosyayı hem simülasyon hem Quartus okur). |
-| `spi_slave` | Mod 0 (CPOL=0, CPHA=0), MSB önce. SCK/MOSI/NSS 50 MHz ile **2 FF senkronize edilip örneklenir** (ayrı clock domain yok; bu yüzden SCK ≤ 6 MHz). Her baytta MISO'dan tuş FIFO'sunun başı gönderilir (boşsa 0x00). |
-| `cmd_decoder` | SPI bayt akışını komutlara çevirir (bölüm 3). |
+| `spi_slave` | Mod 0 (CPOL=0, CPHA=0), MSB önce. SCK/MOSI/NSS 50 MHz ile **2 FF senkronize edilip örneklenir** (ayrı clock domain yok; bu yüzden SCK ≤ 6 MHz). Her baytta MISO'dan tuş FIFO'sunun başı gönderilir (boşsa 0x00). MISO, yükselen kenar örneklendikten 2–3 saat çevrimi sonra bir sonraki bite geçer (master'a neredeyse tam periyot kurulum süresi kalır). NSS pasifken MISO yüksek empedans; SPI girişlerinde FPGA içi zayıf pull-up var (STM32 bağlı değilken rastgele komut oluşmasın). |
+| `cmd_decoder` | SPI bayt akışını komutlara çevirir (bölüm 3). Durum makinesi + saat başına 1 hücre yazan doldurma motoru (CLEAR, SCROLL, FILL_RECT). Koordinatlar mantıksaldır; bellekteki satır = (y + scroll ofseti) mod 30. |
 | `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
 | `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
 | `buzzer` çıkışı | Buzzer (BELL, PIN_141) bu kartta FPGA'dan tamamen susturulamıyor (0 = en yüksek, boşta = orta, 1 = en zayıf ses). `top` pini sürekli 1'de tutar (`BUZZER_OFF`); kalan ses donanımda çözülür (bkz. `docs/PIN_CHECKLIST.md`). |
 | `test_pattern` | Aşama 1'in renk çubukları. K5 "DEV-OE" (PIN_86) basılıyken metin yerine gösterilir; monitörde "sinyal var mı" sorusunu metin modundan ayırmak için. |
 | `led` çıkışı | Kalp atışı: kart üstü LED1 (PIN_84, 0 = yanar) 1 Hz yanıp söner. Monitör olmadan FPGA'nın yüklendiğini ve saatin çalıştığını gösterir. |
-| GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon), yanıp sönen imleç, ekranı tek komutla temizleme. |
+| GPU özellikleri | Donanımsal scroll (başlangıç satırı ofseti, dairesel tampon; bellek kopyalanmaz), imleç (blok: hücrede yazı ve arka plan rengi yer değiştirir; mod 2'de 16 karede bir durum değiştirir, ~1,9 Hz), ekranı tek komutla temizleme. Üçü de Aşama 3'te yapıldı. |
 
 **Renk:** Kartın VGA çıkışı kart baskısına göre **kanal başına 1 bit** (8 renk); attr'nin
 alt 3 biti kullanılır, `COLOR_BITS = 1`. Kod `COLOR_BITS` parametresini yine de
@@ -280,7 +280,7 @@ Her komut: `[opcode][argümanlar...]`. NSS bir komutun tamamı boyunca düşük 
 | 0x04 | SCROLL | n | n satır yukarı kaydır (donanımsal ofset), yeni satırları temizle |
 | 0x05 | CURSOR | x, y, mode | mode: 0 gizli, 1 sabit, 2 yanıp sönen |
 | 0x06 | FILL_RECT | x, y, w, h, ch, attr | Dikdörtgen doldur (pencereler, oyun) |
-| 0x07 | STATUS | – | MISO'dan sürüm/ID baytı döner (bağlantı testi) |
+| 0x07 | STATUS | – | Cevap **bir sonraki baytta** MISO'dan gelir: bit 7 = meşgul, bit 6–0 = 0x54. Yani boşta 0x54, doldurma sürerken 0xD4. Master iki bayt gönderir (0x07, 0x00) ve ikincide okur. |
 | 0x10 | GFX_MODE | mode | 0 metin, 1 grafik, 2 grafik + metin bindirme |
 | 0x11 | GFX_CLEAR | color | Arka tamponu temizle |
 | 0x12 | LINE | x0, y0, x1, y1, color | Arka tampona çizgi |
@@ -292,6 +292,25 @@ Grafik koordinatları 0–159 / 0–119 arasındadır. Dışarı taşan çizimle
 (clipping), hata vermez. Grafik komutları (0x11–0x14) komut FIFO'suna girer;
 metin komutları anında işlenir.
 
+Metin komutlarının ayrıntıları (Aşama 3'te kesinleşti, `cmd_decoder_tb` ile sınanır):
+
+- **Cevap zamanlaması:** SPI'da cevap, sorunun gönderildiği baytta değil bir
+  sonrakinde gelir. STATUS dışındaki her baytta MISO tuş baytını taşır.
+- **Meşgul:** CLEAR, SCROLL ve FILL_RECT saat çevrimi başına 1 hücre yazar (tam
+  ekran 2400 çevrim = 48 µs). Bu sırada STATUS'un meşgul biti 1'dir ve gelen yeni
+  CLEAR / SCROLL / FILL_RECT **yok sayılır**. STM32 sürücüsü bu üç komuttan
+  sonra meşgul biti inene kadar STATUS sorgular. PUTC_AT ve WRITE meşgulken de
+  yazılır ama doldurma üzerlerine yazabilir; sürücü yine beklemelidir.
+- **Geçersiz argüman:** x ≥ 80 ya da y ≥ 30 ise komut yok sayılır (argümanları ve
+  WRITE verisi yine de tüketilir). WRITE satır sonunda, FILL_RECT ekran
+  sınırında kırpılır; bir alt satıra taşmaz. CURSOR'da mode > 2 yok sayılır.
+- **CLEAR** scroll ofsetini sıfırlar ve rengini "dolgu rengi" olarak saklar.
+  **SCROLL n** yeni açılan alt n satırı bu renkle ve boşlukla temizler; n ≥ 30
+  tüm ekranı temizler, n = 0 hiçbir şey yapmaz.
+- **Çerçeve:** Bir NSS çerçevesinde art arda birden fazla komut gönderilebilir.
+  NSS yükselirse yarım kalan komut iptal olur (WRITE'ta o ana kadar yazılan
+  hücreler kalır). Bilinmeyen opcode gelirse NSS yükselene kadar her şey yutulur.
+
 Tuş okuma: STM32, KEY_IRQ yüksekken NOP göndererek FIFO'yu boşaltır.
 Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte değiştir.
 
@@ -299,12 +318,16 @@ Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte de
 
 | Sinyal | STM32 pini | FPGA pini |
 |---|---|---|
-| SPI2_SCK | PB13 | TODO |
-| SPI2_MISO | PB14 | TODO |
-| SPI2_MOSI | PB15 | TODO |
-| NSS (GPIO) | PB12 | TODO |
-| KEY_IRQ | PB11 (EXTI) | TODO |
-| GND | GND | GND (**mutlaka ortak**) |
+| NSS (GPIO) | PB12 | PIN_43 (J4 üst sıra, baskıda "P43") |
+| SPI2_MOSI | PB15 | PIN_46 (J4 "P46") |
+| SPI2_SCK | PB13 | PIN_50 (J4 "P50") |
+| GND | GND | J4'te P50 ile P51 arasındaki "GND" (**mutlaka ortak**) |
+| SPI2_MISO | PB14 | PIN_51 (J4 "P51") |
+| KEY_IRQ | PB11 (EXTI) | PIN_53 (J4 "P53") |
+
+FPGA pinleri J4 başlığının üst sırasında yan yana durur (seçim: 2026-11-25).
+Kablolar Aşama 4'te takılacak; donanımda henüz denenmedi. J4'ün 3,3 V pinleri
+STM32'ye **bağlanmaz** (iki kart kendi beslemesini kullanır, yalnızca GND ortaktır).
 
 - SPI1 (PA5/6/7) kart üstü ivmeölçere bağlı olduğu için GPU'ya **SPI2** kullanılır.
   PB11–PB15'in Discovery kartta boş olduğunu UM1472 kullanıcı kılavuzundan doğrula.
@@ -431,4 +454,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **3** (Aşama 1 ve 2 monitörde doğrulandı, 2026-11-25)
+Güncel aşama: **4** (Aşama 1 ve 2 monitörde doğrulandı; Aşama 3 testbench'lerle tamam, 2026-11-25)

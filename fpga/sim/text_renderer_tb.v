@@ -7,7 +7,12 @@
 //           yazi/arka plan renklerinin cesitli birlesimleri.
 //   Kare 1: Dusey boslukta birkac hucre degistirilir (koseler dahil); yeni
 //           icerigin bir sonraki karede gorundugu kontrol edilir.
+//   Kare 2: scroll_offset = 7, sabit imlec sag alt kosede (79, 29).
+//   Kare 3: scroll_offset = 29, sabit imlec sol ust kosede (0, 0).
+//   Kare 4-7: scroll_offset = 13, yanip sonen imlec (40, 15); BLINK_FRAMES = 2
+//           oldugu icin imlec iki karede bir gorunup kaybolur.
 // Her karede 640x480 pikselin tamami ve bosluklarin siyah oldugu sinanir.
+// Imlecin gercekten cizildigi ayrica dogrudan sinanir (referans modelden bagimsiz).
 
 `timescale 1ns / 1ps
 
@@ -44,16 +49,23 @@ module text_renderer_tb;
 
     wire out_hs, out_vs, out_vis, out_r, out_g, out_b;
 
-    text_renderer #(.COLOR_BITS(1)) dut (
+    reg [4:0] scroll_offset = 5'd0;
+    reg [6:0] cursor_x      = 7'd0;
+    reg [4:0] cursor_y      = 5'd0;
+    reg [1:0] cursor_mode   = 2'd0;
+
+    text_renderer #(.COLOR_BITS(1), .BLINK_FRAMES(2)) dut (
         .clk_50m (clk), .rst_n (rst_n),
         .hsync_in (hsync), .vsync_in (vsync), .visible_in (visible), .x (x), .y (y),
+        .scroll_offset (scroll_offset),
+        .cursor_x (cursor_x), .cursor_y (cursor_y), .cursor_mode (cursor_mode),
         .ram_addr (ram_addr), .ram_data (ram_data),
         .font_addr (font_addr), .font_data (font_data),
         .hsync (out_hs), .vsync (out_vs), .visible (out_vis),
         .r (out_r), .g (out_g), .b (out_b)
     );
 
-    vga_checker #(.FONT_FILE("quartus/font8x16.hex")) chk (
+    vga_checker #(.FONT_FILE("quartus/font8x16.hex"), .BLINK_FRAMES(2)) chk (
         .clk (clk), .enable (rst_n), .hs (out_hs), .vs (out_vs),
         .r (out_r), .g (out_g), .b (out_b), .pattern_mode (1'b0)
     );
@@ -76,6 +88,22 @@ module text_renderer_tb;
     endtask
 
     reg [2:0] fg, bg;
+
+    // DUT girislerini ve beklenen degerleri birlikte degistirir (dusey boslukta cagrilir)
+    task set_view;
+        input integer off, cx, cy, mode;
+        begin
+            @(negedge clk);
+            scroll_offset = off;  cursor_x = cx;  cursor_y = cy;  cursor_mode = mode;
+            chk.exp_scroll = off; chk.exp_cur_x = cx; chk.exp_cur_y = cy; chk.exp_cur_mode = mode;
+        end
+    endtask
+
+    // Imlec hucresinin ortasindaki bir pikselde cikis renginin, hucrenin arka
+    // plan rengi OLMADIGINI sayar (bosluk karakterinde imlec varsa hucre yazi
+    // rengiyle dolar). Referans modelden bagimsiz, dogrudan bir kontrol.
+    integer cursor_lit_frames;
+    initial cursor_lit_frames = 0;
 
     initial begin
         errors = 0;
@@ -101,20 +129,44 @@ module text_renderer_tb;
 
         // Kare 1
         wait (chk.frames == 2);
+
+        // Kare 2: scroll 7, sabit imlec sag altta
+        set_view(7, 79, 29, 1);
+        wait (chk.frames == 3);
+
+        // Kare 3: scroll 29, sabit imlec sol ustte
+        set_view(29, 0, 0, 1);
+        wait (chk.frames == 4);
+
+        // Kare 4-7: yanip sonen imlec. Hucreyi bosluk yap: imlec gorunurken hucre
+        // tamamen yazi rengi (beyaz), gorunmezken tamamen arka plan (siyah) olur.
+        set_view(13, 40, 15, 2);
+        write_cell(((15 + 13) % 30) * 80 + 40, {8'h07, 8'h20});
+        for (i = 0; i < 4; i = i + 1) begin
+            // imlec hucresinin ortasi: x = 40*8+4, y = 15*16+8
+            wait (visible && x == 10'd324 && y == 10'd248);
+            repeat (6) @(posedge clk);          // boru hatti gecikmesi + pay
+            if ({out_r, out_g, out_b} === 3'b111) cursor_lit_frames = cursor_lit_frames + 1;
+            wait (chk.frames == 5 + i);
+        end
         @(posedge clk);
+        if (cursor_lit_frames != 2) begin
+            chk.errors = chk.errors + 1;
+            $display("  HATA: yanip sonen imlec 4 karenin %0d'inde gorundu, beklenen 2", cursor_lit_frames);
+        end
 
         // out_vis, senkronlarla ayni gecikmede mi: gorunur alan disinda renk yok
         // (vga_checker bosluklarda siyah bekliyor; ayrica bir kontrol gerekmez)
 
         errors = chk.errors;
         $display("text_renderer_tb: %0d kare, %0d kontrol, %0d hata", chk.frames, chk.checks, errors);
-        if (errors == 0 && chk.frames == 2) $display("PASS: text_renderer_tb");
+        if (errors == 0 && chk.frames == 8) $display("PASS: text_renderer_tb");
         else                                $display("FAIL: text_renderer_tb");
         $finish;
     end
 
     initial begin
-        #(5 * 840000 * 20);
+        #(12 * 840000 * 20);
         $display("FAIL: text_renderer_tb (zaman asimi, %0d kare)", chk.frames);
         $finish;
     end

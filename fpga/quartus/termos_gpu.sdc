@@ -7,6 +7,10 @@ derive_clock_uncertainty
 set_false_path -from [get_ports rst_n]
 # Test butonu asenkron; top.v icinde 2 FF ile senkronize ediliyor.
 set_false_path -from [get_ports btn_test_n]
+# SPI girisleri asenkron; spi_slave.v icinde 2 FF ile senkronize ediliyor.
+# MISO ve KEY_IRQ, STM32 tarafinda SCK'ye gore orneklenir (50 MHz'e gore degil).
+set_false_path -from [get_ports {spi_sck spi_mosi spi_nss}]
+set_false_path -to   [get_ports {spi_miso key_irq}]
 
 # Yavas / asenkron cikislar: zamanlama analizine girmez.
 set_false_path -to [get_ports {buzzer led}]

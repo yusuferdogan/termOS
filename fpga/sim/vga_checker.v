@@ -14,15 +14,22 @@
 //
 // Referans goruntu:
 //   pattern_mode = 0 : metin modu. text[] ve font[] dizilerinden hesaplanir.
-//                      text[] dizisini testbench doldurur (hiyerarsik erisim).
+//                      text[] dizisini testbench doldurur (hiyerarsik erisim);
+//                      BELLEK adresiyle indekslenir. Beklenen scroll ofseti ve
+//                      imlec, testbench'in yazdigi exp_* degiskenlerinden okunur
+//                      (DUT'tan degil). Yanip sonen imlec icin kareler burada
+//                      bagimsiz olarak sayilir.
 //   pattern_mode = 1 : Asama 1 renk cubuklari + 4 piksel beyaz cerceve.
 //
 // DUMP_FRAME >= 0 ise o numarali kare PPM (P3) dosyasina yazilir.
+// CHECK = 0 ise piksel karsilastirmasi yapilmaz (yalnizca kare dokmek icin).
 
 `timescale 1ns / 1ps
 
 module vga_checker #(
     parameter FONT_FILE  = "quartus/font8x16.hex",
+    parameter BLINK_FRAMES = 16,
+    parameter CHECK      = 1,
     parameter DUMP_FRAME = -1,
     parameter DUMP_FILE  = "sim/build/frame.ppm"
 ) (
@@ -48,6 +55,15 @@ module vga_checker #(
 
     initial $readmemh(FONT_FILE, font);
 
+    // Beklenen durum (testbench yazar; dusey boslukta degistirilmelidir)
+    integer exp_scroll;                     // 0..29
+    integer exp_cur_x, exp_cur_y;           // ekran koordinati
+    integer exp_cur_mode;                   // 0 gizli, 1 sabit, 2 yanip sonen
+
+    // Yanip sonme modeli: her BLINK_FRAMES'inci vs dusen kenarinda durum degisir
+    reg     blink_on;
+    integer blink_cnt;
+
     // Sonuclar (testbench okur)
     integer errors;
     integer frames;                         // tam olarak kontrol edilen kare sayisi
@@ -59,10 +75,13 @@ module vga_checker #(
         input integer py;
         reg [15:0] cellw;
         reg [7:0]  row_bits;
+        reg        inv;
         begin
-            cellw     = text[(py / 16) * 80 + (px / 8)];
+            cellw    = text[((py / 16 + exp_scroll) % 30) * 80 + (px / 8)];
             row_bits = font[{cellw[7:0], 4'd0} + (py % 16)];
-            ref_text = row_bits[7 - (px % 8)] ? cellw[10:8] : cellw[14:12];
+            inv      = ((exp_cur_mode == 1) || (exp_cur_mode == 2 && blink_on)) &&
+                       (px / 8 == exp_cur_x) && (py / 16 == exp_cur_y);
+            ref_text = (row_bits[7 - (px % 8)] ^ inv) ? cellw[10:8] : cellw[14:12];
         end
     endfunction
 
@@ -103,6 +122,8 @@ module vga_checker #(
         errors = 0; frames = 0; checks = 0;
         hs_d = 1'b1; vs_d = 1'b1; synced = 1'b0; have_hs = 1'b0;
         n = 0; c = 0; vis_in_frame = 0; fd = 0; dumping = 1'b0;
+        exp_scroll = 0; exp_cur_x = 0; exp_cur_y = 0; exp_cur_mode = 0;
+        blink_on = 1'b1; blink_cnt = 0;
     end
 
     task fail;
@@ -132,6 +153,16 @@ module vga_checker #(
                 c = 0;
             end else begin
                 c = c + 1;
+            end
+
+            // --- vs dusen kenari: yanip sonme sayaci
+            if (vs_d && !vs) begin
+                if (blink_cnt == BLINK_FRAMES - 1) begin
+                    blink_cnt = 0;
+                    blink_on  = ~blink_on;
+                end else begin
+                    blink_cnt = blink_cnt + 1;
+                end
             end
 
             // --- vs yukselen kenari: yeni kare
@@ -174,8 +205,8 @@ module vga_checker #(
                     py = -1;
                     expected = 3'b000;      // bosluklarda siyah
                 end
-                checks = checks + 1;
-                if ({r, g, b} !== expected) begin
+                if (CHECK) checks = checks + 1;
+                if (CHECK && {r, g, b} !== expected) begin
                     errors = errors + 1;
                     if (errors <= 20)
                         $display("  HATA t=%0t kare=%0d: piksel (%0d,%0d) rgb=%b, beklenen %b",

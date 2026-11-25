@@ -15,9 +15,8 @@
 # yalnizca uyari verilir.
 
 # Tasarimda henuz kullanilmayan sinyaller. Ilgili asamaya gelince pin secilir
-# ve sinyal bu listeden cikarilir.
-#   spi_*, key_irq : Asama 3'te J4 basligindan secilecek (PIN_CHECKLIST.md bolum 4)
-set not_used_yet {spi_sck spi_mosi spi_miso spi_nss key_irq}
+# ve sinyal bu listeden cikarilir. (Su an bos: butun sinyaller atanmis durumda.)
+set not_used_yet {}
 
 set todo_count 0
 
@@ -89,14 +88,22 @@ assign_pin ps2_data  PIN_10    ;# baski: PS/2 DATA P10
 assign_pin uart_rx   PIN_114   ;# baski: MAX232 RX P114 (yon dogrulanmadi)
 
 # ---------------------------------------------------------------------------
-# STM32 baglantisi (SPI2 + KEY_IRQ) — HENUZ SECILMEDI.
-# J4 basligindaki pinler bos; secim Asama 3'te kullanici onayiyla yapilacak.
+# STM32 baglantisi (SPI2 + KEY_IRQ) — J4 basliginin UST sirasi, ortadaki GND'nin
+# iki yani. Kullanici onayiyla secildi (2026-11-25). Baskidaki sira:
+#   ... P43  P46  P50  GND  P51  P53 ...
+# Kablolar Asama 4'te takilacak; donanimda henuz denenmedi.
 # ---------------------------------------------------------------------------
-assign_pin spi_sck   PIN_TODO  ;# STM32 PB13
-assign_pin spi_mosi  PIN_TODO  ;# STM32 PB15
-assign_pin spi_miso  PIN_TODO  ;# STM32 PB14
-assign_pin spi_nss   PIN_TODO  ;# STM32 PB12
-assign_pin key_irq   PIN_TODO  ;# STM32 PB11
+assign_pin spi_nss   PIN_43    ;# J4 "P43"  <- STM32 PB12
+assign_pin spi_mosi  PIN_46    ;# J4 "P46"  <- STM32 PB15
+assign_pin spi_sck   PIN_50    ;# J4 "P50"  <- STM32 PB13
+assign_pin spi_miso  PIN_51    ;# J4 "P51"  -> STM32 PB14
+assign_pin key_irq   PIN_53    ;# J4 "P53"  -> STM32 PB11
+# SPI girislerinde FPGA ici zayif pull-up: STM32 bagli degilken (ya da reset'te,
+# pinleri henuz kurulmamisken) hatlar bosta kalip rastgele komut uretmesin.
+# NSS = 1 pasif demektir; SCK ve MOSI'nin seviyesi NSS pasifken onemsizdir.
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_nss
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_sck
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_mosi
 
 # ---------------------------------------------------------------------------
 # Buzzer — pin baskidan; hangi seviyede sustugu top.v'deki BUZZER_OFF

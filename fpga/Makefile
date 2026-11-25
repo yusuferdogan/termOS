@@ -2,7 +2,7 @@
 #
 #   make gen       font ve acilis ekrani hex dosyalarini yeniden uret
 #   make sim       tum testbench'leri calistir (Icarus Verilog)
-#   make frame     simulasyondaki acilis karesini PNG'ye cevir (docs/img/stage2_boot.png)
+#   make frame     simulasyondaki kareleri PNG'ye cevir (docs/img/stage2_boot.png, stage3_spi.png)
 #   make build     Quartus projesini kur, derle, pinleri dogrula
 #   make program   derlenen tasarimi JTAG ile FPGA'ya yukle (gecici; flash'a yazmaz)
 #   make clean     uretilen dosyalari sil
@@ -39,8 +39,10 @@ TB_vga_timing_tb    := rtl/vga_timing.v
 TB_font_rom_tb      := rtl/font_rom.v
 TB_text_ram_tb      := rtl/text_ram.v
 TB_text_renderer_tb := sim/vga_checker.v rtl/text_renderer.v rtl/text_ram.v rtl/font_rom.v rtl/vga_timing.v
+TB_spi_slave_tb     := rtl/spi_slave.v
+TB_cmd_decoder_tb   := rtl/cmd_decoder.v rtl/spi_slave.v rtl/text_ram.v
 TB_top_tb           := sim/vga_checker.v $(RTL)
-TESTBENCHES         := vga_timing_tb font_rom_tb text_ram_tb text_renderer_tb top_tb
+TESTBENCHES         := vga_timing_tb font_rom_tb text_ram_tb text_renderer_tb spi_slave_tb cmd_decoder_tb top_tb
 
 .PHONY: gen sim frame build program clean $(TESTBENCHES)
 
@@ -55,9 +57,10 @@ $(BOOT_HEX): ../tools/make_bootscreen.py
 sim: $(TESTBENCHES)
 	@echo "sim: tum testbench'ler PASS"
 
-# top_tb acilis karesini sim/build/boot_frame.ppm dosyasina doker
+# top_tb iki kareyi PPM olarak doker: acilis ekrani ve SPI komutlarindan sonraki ekran
 frame: top_tb
 	$(PYTHON) ../tools/ppm2png.py $(SIM_BUILD)/boot_frame.ppm ../docs/img/stage2_boot.png
+	$(PYTHON) ../tools/ppm2png.py $(SIM_BUILD)/spi_frame.ppm ../docs/img/stage3_spi.png
 
 # Bir testbench'i derle, calistir; ciktida PASS yoksa ya da FAIL varsa hata ver
 $(TESTBENCHES): $(HEX_FILES)

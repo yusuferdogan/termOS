@@ -1,8 +1,11 @@
-// top.v — TermOS GPU ust modulu (Asama 2: metin modu)
+// top.v — TermOS GPU ust modulu (Asama 3: metin modu + SPI komutlari)
 //
 // 80x30 hucreli metin ekrani uretir. Metin bellegi acilista
-// tools/make_bootscreen.py ile uretilen icerikle dolar (yazma portu Asama 3'te
-// SPI komut cozucusune baglanacak).
+// tools/make_bootscreen.py ile uretilen icerikle dolar; sonrasinda STM32, SPI
+// uzerinden komut gondererek ekrani degistirir (CLAUDE.md bolum 3).
+//
+//   SPI pinleri -> spi_slave -> cmd_decoder -> text_ram yazma portu
+//                                           -> scroll ofseti, imlec -> text_renderer
 //
 // Ayrica:
 //   - btn_test_n : K5 (DEV-OE) butonu. Basiliyken (0) metin yerine Asama 1'in
@@ -22,11 +25,18 @@ module top #(
     parameter HEARTBEAT_HALF = 25_000_000,          // LED yari periyodu, saat cevrimi (0,5 sn)
     parameter BUZZER_OFF     = 1'b1,                // buzzer'in en zayif ottugu seviye (tam susmuyor; 0 daha yuksek, iki kez denendi)
     parameter FONT_FILE      = "font8x16.hex",      // Quartus proje klasorune gore
-    parameter TEXT_FILE      = "bootscreen.hex"
+    parameter TEXT_FILE      = "bootscreen.hex",
+    parameter BLINK_FRAMES   = 16                   // imlec yari periyodu, kare
 ) (
     input  wire                  clk_50m,
     input  wire                  rst_n,      // K4 DEV-CLR butonu, basili = 0 (asenkron)
     input  wire                  btn_test_n, // K5 DEV-OE butonu, basili = 0 (asenkron)
+    // STM32 baglantisi (SPI mod 0; girislerde FPGA ici zayif pull-up var)
+    input  wire                  spi_sck,
+    input  wire                  spi_mosi,
+    input  wire                  spi_nss,
+    output wire                  spi_miso,   // NSS pasifken yuksek empedans
+    output wire                  key_irq,    // tus FIFO'su bos degil (Asama 6; simdilik 0)
     output reg                   vga_hs,
     output reg                   vga_vs,
     output reg  [COLOR_BITS-1:0] vga_r,
@@ -91,13 +101,65 @@ module top #(
     wire [11:0] font_addr;
     wire [7:0]  font_data;
 
+    // -----------------------------------------------------------------------
+    // SPI slave + komut cozucu
+    // -----------------------------------------------------------------------
+    wire [7:0]  rx_byte;
+    wire        rx_valid;
+    wire [7:0]  tx_byte;
+    wire        spi_active;
+    wire        frame_end;
+
+    spi_slave u_spi (
+        .clk_50m   (clk_50m),
+        .rst_n     (rst_sync_n),
+        .spi_sck   (spi_sck),
+        .spi_mosi  (spi_mosi),
+        .spi_nss   (spi_nss),
+        .spi_miso  (spi_miso),
+        .rx_byte   (rx_byte),
+        .rx_valid  (rx_valid),
+        .tx_byte   (tx_byte),
+        .active    (spi_active),
+        .frame_end (frame_end)
+    );
+
+    wire        ram_we;
+    wire [11:0] ram_waddr;
+    wire [15:0] ram_wdata;
+    wire [4:0]  scroll_offset;
+    wire [6:0]  cursor_x;
+    wire [4:0]  cursor_y;
+    wire [1:0]  cursor_mode;
+    wire        gpu_busy;
+
+    cmd_decoder u_decoder (
+        .clk_50m       (clk_50m),
+        .rst_n         (rst_sync_n),
+        .rx_valid      (rx_valid),
+        .rx_byte       (rx_byte),
+        .frame_end     (frame_end),
+        .tx_byte       (tx_byte),
+        .key_byte      (8'h00),         // Asama 6: tus FIFO'su
+        .ram_we        (ram_we),
+        .ram_waddr     (ram_waddr),
+        .ram_wdata     (ram_wdata),
+        .scroll_offset (scroll_offset),
+        .cursor_x      (cursor_x),
+        .cursor_y      (cursor_y),
+        .cursor_mode   (cursor_mode),
+        .busy          (gpu_busy)
+    );
+
+    assign key_irq = 1'b0;              // Asama 6: tus FIFO'su bos degilse 1
+
     text_ram #(
         .INIT_FILE (TEXT_FILE)
     ) u_text_ram (
         .clk_50m (clk_50m),
-        .we      (1'b0),            // Asama 3: komut cozucu
-        .waddr   (12'd0),
-        .wdata   (16'd0),
+        .we      (ram_we),
+        .waddr   (ram_waddr),
+        .wdata   (ram_wdata),
         .raddr   (ram_addr),
         .rdata   (ram_data)
     );
@@ -114,15 +176,20 @@ module top #(
     wire [COLOR_BITS-1:0] txt_r, txt_g, txt_b;
 
     text_renderer #(
-        .COLOR_BITS (COLOR_BITS)
+        .COLOR_BITS   (COLOR_BITS),
+        .BLINK_FRAMES (BLINK_FRAMES)
     ) u_renderer (
-        .clk_50m    (clk_50m),
-        .rst_n      (rst_sync_n),
-        .hsync_in   (hsync),
-        .vsync_in   (vsync),
-        .visible_in (visible),
-        .x          (x),
-        .y          (y),
+        .clk_50m       (clk_50m),
+        .rst_n         (rst_sync_n),
+        .hsync_in      (hsync),
+        .vsync_in      (vsync),
+        .visible_in    (visible),
+        .x             (x),
+        .y             (y),
+        .scroll_offset (scroll_offset),
+        .cursor_x      (cursor_x),
+        .cursor_y      (cursor_y),
+        .cursor_mode   (cursor_mode),
         .ram_addr   (ram_addr),
         .ram_data   (ram_data),
         .font_addr  (font_addr),

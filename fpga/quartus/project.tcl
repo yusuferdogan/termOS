@@ -18,6 +18,8 @@ set rtl_files {
     ../rtl/text_ram.v
     ../rtl/font_rom.v
     ../rtl/test_pattern.v
+    ../rtl/spi_slave.v
+    ../rtl/cmd_decoder.v
 }
 # Bellek icerikleri (font8x16.hex, bootscreen.hex) bu klasorde durur ve RTL'deki
 # $readmemh cagrilariyla okunur; "make gen" ile yeniden uretilir.
