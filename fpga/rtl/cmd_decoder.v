@@ -1,7 +1,7 @@
 // cmd_decoder.v — SPI bayt akisini GPU komutlarina cevirir (CLAUDE.md bolum 3)
 //
 // Desteklenen komutlar (metin modu):
-//   0x00 NOP        -
+//   0x00 NOP        -            (tus okur: asagida "Tus okuma")
 //   0x01 PUTC_AT    x, y, ch, attr
 //   0x02 WRITE      x, y, attr, len, ch[len]
 //   0x03 CLEAR      attr
@@ -27,6 +27,12 @@
 //      NOP ve STATUS arguman almaz, S_OP'ta kalinir. Bir NSS cercevesinde
 //      art arda birden fazla komut gonderilebilir.
 //
+// Tus okuma: STATUS cevabi disindaki her baytta MISO'dan tus FIFO'sunun basi
+// gider (FIFO bossa 0x00). FIFO yalnizca su durumda ilerler: master'in
+// gonderdigi bayt bir NOP opcode'u ise VE o baytta master'a gercekten bir tus
+// gonderilmisse. Yani bir tusu "tuketmenin" tek yolu NOP gondermektir; diger
+// komutlarin baytlari sirasinda MISO'da gorunen tus FIFO'da kalir, kaybolmaz.
+//
 // Koordinatlar MANTIKSAL'dir (ekrandaki satir/sutun). Donanimsal scroll icin
 // bellekteki satir = (y + scroll_offset) mod 30; ayni ofseti renderer da
 // kullanir. Gecersiz koordinat (x >= 80, y >= 30) yok sayilir, dikdortgenler
@@ -47,8 +53,11 @@ module cmd_decoder (
     input  wire [7:0]  rx_byte,
     input  wire        frame_end,
     output wire [7:0]  tx_byte,
-    // tus FIFO'sunun basi (Asama 6); bos ise 0x00
-    input  wire [7:0]  key_byte,
+    input  wire        tx_load,         // spi_slave tx_byte'i bu cevrimde yukluyor
+    // tus FIFO'su
+    input  wire [7:0]  key_byte,        // FIFO'nun basi; bos ise 0x00
+    input  wire        key_valid,       // FIFO bos degil
+    output wire        key_pop,         // 1 cevrim: bastaki tus okundu, FIFO ilerlesin
     // text_ram yazma portu
     output reg         ram_we,
     output reg  [11:0] ram_waddr,
@@ -127,6 +136,10 @@ module cmd_decoder (
     // --- STATUS cevabi bir sonraki baytta
     reg       status_sel;
 
+    // --- o an gonderilmekte olan bayt bir tus mu (yuklenirken FIFO doluydu ve
+    //     STATUS cevabi secili degildi)
+    reg       sent_key;
+
     // --- tek hucre yazma istegi
     reg        sw_pending;
     reg [11:0] sw_addr;
@@ -145,6 +158,8 @@ module cmd_decoder (
 
     assign busy    = eng_active;
     assign tx_byte = status_sel ? {busy, STATUS_ID} : key_byte;
+    assign key_pop = rx_valid && !frame_end && (state == S_OP) &&
+                     (rx_byte == OP_NOP) && sent_key;
 
     // Kirpma icin yardimci degerler (FILL_RECT: x = a0, y = a1, w = a2, h = a3)
     wire [6:0] max_w = 7'd80 - a0[6:0];
@@ -162,6 +177,7 @@ module cmd_decoder (
             a0 <= 8'd0; a1 <= 8'd0; a2 <= 8'd0; a3 <= 8'd0; a4 <= 8'd0;
             wx <= 8'd0; wy <= 8'd0; wattr <= 8'd0; wlen <= 8'd0;
             status_sel    <= 1'b0;
+            sent_key      <= 1'b0;
             sw_pending    <= 1'b0;
             sw_addr       <= 12'd0;
             sw_data       <= 16'd0;
@@ -208,6 +224,12 @@ module cmd_decoder (
                     eng_x   <= eng_x + 7'd1;
                 end
             end
+
+            // ---------------------------------------------------------------
+            // Gonderilen baytin tus olup olmadigini yukleme aninda kaydet
+            // ---------------------------------------------------------------
+            if (tx_load)
+                sent_key <= key_valid && !status_sel;
 
             // ---------------------------------------------------------------
             // Komut cozucu

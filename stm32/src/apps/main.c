@@ -1,5 +1,5 @@
 /*
- * main.c — Asama 5 demosu: cekirdek uzerinde ayni anda calisan gorevler
+ * main.c — Asama 6 demosu: cekirdek uzerinde gorevler + klavyeden yazi
  *
  * main yalnizca donanimi ve cekirdegi kurar, sabit ekrani cizer, gorevleri
  * olusturur ve os_start ile islemciyi zamanlayiciya birakir (geri donmez).
@@ -7,11 +7,12 @@
  * Gorevler:
  *   saat     sol ustte calisma suresi; saniyede bir gorev tablosu, mesgul
  *            sayaclari ve SPI denetimi
- *   led      mavi LED'i 0,5 sn'de bir degistirir
- *   cubuk    dort satirda farkli hizlarda donen cubuk
+ *   cubuk    dort satirda farkli hizlarda donen cubuk; mavi LED'i 0,5 sn'de bir degistirir
+ *   klavye   (drivers/kbd.S) FPGA'dan scancode okur, karaktere cevirir
+ *   yazi     klavyeden gelen karakterleri ekranin altindaki alana yazar
  *   ktest    cekirdek oz-testi; bitince hic uyumayan iki "mesgul" gorev birakir
  *
- * LED'ler:  mavi yanip sonuyor = led gorevi calisiyor
+ * LED'ler:  mavi yanip sonuyor = cubuk gorevi calisiyor
  *           yesil = FPGA cevap verdi, kirmizi = vermedi
  *           turuncu = 8 MHz kristal baslamadi (16 MHz ic saat)
  *           dordu birden sabit = beklenmeyen istisna
@@ -45,12 +46,23 @@
 #define COL_VALUE_X     20
 #define TABLE_WIDTH     42
 
+#define ROW_KBD         24      /* klavye durum satiri */
+#define ROW_TYPE        25      /* yazi alaninin ilk satiri */
+#define TYPE_X          2
+#define TYPE_W          76
+#define TYPE_H          4
+#define KBD_RAW_X       24      /* son scancode'larin yazildigi sutun */
+#define KBD_KEY_X       62      /* son ozel tusun adinin yazildigi sutun */
+#define KBD_KEY_W       16
+
 #define CLOCK_PERIOD_MS 100
-#define LED_PERIOD_MS   500
 #define SPIN_PERIOD_MS  50
+#define LED_SPIN_TICKS  10      /* mavi LED: 10 x 50 ms = 0,5 sn */
+#define ECHO_POLL_MS    100
 
 OS_STACK_DEFINE(clock_stack, TASK_STACK);
-OS_STACK_DEFINE(led_stack,   TASK_STACK);
+OS_STACK_DEFINE(kbd_stack,   TASK_STACK);
+OS_STACK_DEFINE(echo_stack,  TASK_STACK);
 OS_STACK_DEFINE(spin_stack,  TASK_STACK);
 OS_STACK_DEFINE(ktest_stack, TASK_STACK);
 
@@ -163,15 +175,6 @@ static void clock_task(void *arg)
     }
 }
 
-static void led_task(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        led_toggle(LED_BLUE);
-        os_sleep(LED_PERIOD_MS);
-    }
-}
-
 /* Dort cubuk; n. cubuk (50 ms << n)'de bir adim atar. */
 static void spin_task(void *arg)
 {
@@ -186,18 +189,126 @@ static void spin_task(void *arg)
                             (uint8_t)frames[(tick >> n) & 3u], ATTR_SPIN);
             }
         }
+        if (tick % LED_SPIN_TICKS == 0u) {
+            led_toggle(LED_BLUE);
+        }
         tick++;
         os_sleep(SPIN_PERIOD_MS);
+    }
+}
+
+/* ---- klavye demosu ---- */
+
+static const char *special_key_name(uint8_t c)
+{
+    switch (c) {
+    case KEY_UP:     return "YUKARI OK";
+    case KEY_DOWN:   return "ASAGI OK";
+    case KEY_LEFT:   return "SOL OK";
+    case KEY_RIGHT:  return "SAG OK";
+    case KEY_HOME:   return "HOME";
+    case KEY_END:    return "END";
+    case KEY_DELETE: return "DELETE";
+    case KEY_PGUP:   return "PAGE UP";
+    case KEY_PGDN:   return "PAGE DOWN";
+    case KEY_ESC:    return "ESC";
+    case KEY_TAB:    return "TAB";
+    default:         return "?";
+    }
+}
+
+/* Son KBD_RAW_LOG ham scancode'u eskiden yeniye yazar ("1C F0 1C ..."). */
+static void draw_raw_codes(uint32_t count)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    char line[KBD_RAW_LOG * 3 + 1];
+
+    for (uint32_t i = 0; i < KBD_RAW_LOG; i++) {
+        char *p = &line[i * 3];
+
+        if (count + i < KBD_RAW_LOG) {
+            p[0] = '-';                 /* henuz bu kadar kod gelmedi */
+            p[1] = '-';
+        } else {
+            uint8_t code = kbd_raw_log[(count + i) & (KBD_RAW_LOG - 1)];
+
+            p[0] = digits[code >> 4];
+            p[1] = digits[code & 0x0Fu];
+        }
+        p[2] = ' ';
+    }
+    line[KBD_RAW_LOG * 3] = '\0';
+    gpu_puts(KBD_RAW_X, ROW_KBD, ATTR_VALUE, line);
+}
+
+static void show_key_name(const char *name)
+{
+    char field[KBD_KEY_W + 1];
+
+    *put_field(field, name, KBD_KEY_W) = '\0';
+    gpu_puts(KBD_KEY_X, ROW_KBD, ATTR_SPIN, field);
+}
+
+/* Klavyeden gelen karakterleri yazi alanina basar (ileride tty'nin isi). */
+static void echo_task(void *arg)
+{
+    uint32_t cx = 0;
+    uint32_t cy = 0;
+    uint32_t seen = 0xFFFFFFFFu;
+    char     name[8];
+
+    (void)arg;
+    for (;;) {
+        int c = kbd_getc(ECHO_POLL_MS);
+
+        if (kbd_raw_count != seen) {
+            seen = kbd_raw_count;
+            draw_raw_codes(seen);
+        }
+        if (c < 0) {
+            continue;
+        }
+
+        if (c >= 0x20 && c <= 0x7E) {
+            gpu_putc_at((uint8_t)(TYPE_X + cx), (uint8_t)(ROW_TYPE + cy), (uint8_t)c, ATTR_NORMAL);
+            cx++;
+        } else if (c == KEY_ENTER) {
+            cx = TYPE_W;                /* asagidaki satir sonu kurali isletir */
+        } else if (c == KEY_BACKSPACE) {
+            if (cx > 0) {
+                cx--;
+            } else if (cy > 0) {
+                cy--;
+                cx = TYPE_W - 1;
+            }
+            gpu_putc_at((uint8_t)(TYPE_X + cx), (uint8_t)(ROW_TYPE + cy), ' ', ATTR_NORMAL);
+        } else if (c < 0x20 && c != KEY_ESC && c != KEY_TAB) {
+            name[0] = 'C'; name[1] = 't'; name[2] = 'r'; name[3] = 'l'; name[4] = '+';
+            name[5] = (char)('A' + c - 1);
+            name[6] = '\0';
+            show_key_name(name);
+        } else {
+            show_key_name(special_key_name((uint8_t)c));
+        }
+
+        if (cx >= TYPE_W) {             /* satir sonu: alt satira; alan dolduysa temizle */
+            cx = 0;
+            cy++;
+            if (cy >= TYPE_H) {
+                cy = 0;
+                (void)gpu_fill_rect(TYPE_X, ROW_TYPE, TYPE_W, TYPE_H, ' ', ATTR_NORMAL);
+            }
+        }
+        gpu_cursor((uint8_t)(TYPE_X + cx), (uint8_t)(ROW_TYPE + cy), GPU_CURSOR_BLINK);
     }
 }
 
 static void draw_static_screen(void)
 {
     (void)gpu_clear(ATTR_NORMAL);
-    gpu_cursor(0, 0, GPU_CURSOR_HIDDEN);
     (void)gpu_fill_rect(0, ROW_TITLE, GPU_COLS, 1, ' ', ATTR_TITLE);
     gpu_puts(2, ROW_TITLE, ATTR_TITLE, "--:--:--");
-    gpu_puts(14, ROW_TITLE, ATTR_TITLE, "TermOS - Asama 5: cekirdek (gorevler, uyku, kilitler)");
+    gpu_puts(14, ROW_TITLE, ATTR_TITLE, "TermOS - Asama 6: PS/2 klavye -> FPGA -> SPI -> STM32");
 
     gpu_puts(2, ROW_HEAD, ATTR_LABEL, "Ayni anda calisan gorevler:");
     gpu_puts(44, ROW_HEAD, ATTR_LABEL, "ktest (cekirdek oz-testi):");
@@ -213,6 +324,10 @@ static void draw_static_screen(void)
     gpu_puts(COL_VALUE_X + 8, ROW_SPI, ATTR_NORMAL, "hata:");
 
     gpu_puts(2, ROW_TABLE_HEAD, ATTR_LABEL, "No  Ad         Durum     Onc  Yigin (bayt)");
+
+    gpu_puts(2, ROW_KBD, ATTR_LABEL, "Klavye | son scancode:");
+    gpu_puts(KBD_KEY_X - 10, ROW_KBD, ATTR_LABEL, "ozel tus:");
+    gpu_cursor(TYPE_X, ROW_TYPE, GPU_CURSOR_BLINK);
 }
 
 int main(void)
@@ -234,11 +349,13 @@ int main(void)
     }
 
     draw_static_screen();
+    kbd_init();
 
     (void)os_task_create(clock_task, 0, OS_PRIO_NORMAL, "saat",  clock_stack, TASK_STACK);
-    (void)os_task_create(led_task,   0, OS_PRIO_NORMAL, "led",   led_stack,   TASK_STACK);
     (void)os_task_create(spin_task,  0, OS_PRIO_NORMAL, "cubuk", spin_stack,  TASK_STACK);
     (void)os_task_create(ktest_task, 0, OS_PRIO_NORMAL, "ktest", ktest_stack, TASK_STACK);
+    (void)os_task_create(kbd_task,   0, OS_PRIO_HIGH,   "klavye", kbd_stack,  TASK_STACK);
+    (void)os_task_create(echo_task,  0, OS_PRIO_NORMAL, "yazi",  echo_stack,  TASK_STACK);
 
     os_start();
 }

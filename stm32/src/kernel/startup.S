@@ -12,7 +12,7 @@
  *   3. FPU acilir (kod -mfloat-abi=hard ile derleniyor)
  *   4. main() cagrilir
  *
- * Asama 4'te kesme kullanilmiyor; butun isleyiciler Default_Handler'a gider.
+ * Baska dosyada tanimlanmayan butun isleyiciler Default_Handler'a gider.
  * Default_Handler dort LED'i birden yakar ve durur ("beklenmeyen istisna").
  * Sonraki asamalarda SVC, PendSV, SysTick, EXTI isleyicileri ayni adla
  * baska dosyalarda tanimlaninca (.weak sayesinde) bunlarin yerini alir.
@@ -57,7 +57,13 @@ g_vectors:
         .word   0                       /* 13 ayrilmis */
         .word   PendSV_Handler          /* 14 */
         .word   SysTick_Handler         /* 15 */
-        .rept   IRQ_COUNT               /* 16.. cevre birimi kesmeleri */
+        /* 16.. cevre birimi kesmeleri (IRQ 0..81). Adi olanlar asagida;
+         * kullanilmayanlar Default_Handler'a gider. */
+        .rept   IRQ_EXTI15_10           /* IRQ 0..39 */
+        .word   Default_Handler
+        .endr
+        .word   EXTI15_10_IRQHandler    /* IRQ 40: EXTI hat 10..15 (KEY_IRQ = PB11) */
+        .rept   (IRQ_COUNT - IRQ_EXTI15_10 - 1)
         .word   Default_Handler
         .endr
         .size   g_vectors, . - g_vectors
@@ -148,3 +154,4 @@ Default_Handler:
         weak_alias DebugMon_Handler
         weak_alias PendSV_Handler
         weak_alias SysTick_Handler
+        weak_alias EXTI15_10_IRQHandler

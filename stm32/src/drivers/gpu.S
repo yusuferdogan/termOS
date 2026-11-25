@@ -317,6 +317,28 @@ gpu_puts_impl:
         pop     {r4, pc}
         .size   gpu_puts_impl, . - gpu_puts_impl
 
+/*
+ * uint8_t gpu_read_key(void)
+ *   Tek baytlik NOP cercevesi gonderir. FPGA'nin tus FIFO'su bos degilse
+ *   bastaki scancode ayni baytta MISO'dan gelir ve FIFO bir ilerler (bir tusu
+ *   tuketmenin tek yolu budur; diger komutlar FIFO'ya dokunmaz).
+ *   Cikti   : r0 = scancode; FIFO bossa 0
+ *   Bozar   : r1-r3
+ */
+        .section .text.gpu_read_key_impl, "ax", %progbits
+        .type   gpu_read_key_impl, %function
+        .thumb_func
+gpu_read_key_impl:
+        push    {r4, lr}
+        bl      spi2_select
+        movs    r0, #GPU_OP_NOP
+        bl      spi2_xfer
+        mov     r4, r0
+        bl      spi2_deselect
+        mov     r0, r4
+        pop     {r4, pc}
+        .size   gpu_read_key_impl, . - gpu_read_key_impl
+
 /* ======================================================================== */
 /* Veri                                                                     */
 /* ======================================================================== */
@@ -380,5 +402,6 @@ gpu_error_count: .space 4       /* gpu_wait_ready kac kez zaman asimina ugradi *
         gpu_locked gpu_putc_at, 0
         gpu_locked gpu_cursor, 0
         gpu_locked gpu_puts, 0
+        gpu_locked gpu_read_key, 0
         gpu_locked gpu_write, 1
         gpu_locked gpu_fill_rect, 1

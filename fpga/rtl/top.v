@@ -1,4 +1,4 @@
-// top.v — TermOS GPU ust modulu (Asama 3: metin modu + SPI komutlari)
+// top.v — TermOS GPU ust modulu (Asama 6: metin modu + SPI komutlari + PS/2 klavye)
 //
 // 80x30 hucreli metin ekrani uretir. Metin bellegi acilista
 // tools/make_bootscreen.py ile uretilen icerikle dolar; sonrasinda STM32, SPI
@@ -6,6 +6,7 @@
 //
 //   SPI pinleri -> spi_slave -> cmd_decoder -> text_ram yazma portu
 //                                           -> scroll ofseti, imlec -> text_renderer
+//   PS/2 pinleri -> ps2_rx -> key_fifo -> (MISO'dan tus, key_irq)
 //
 // Ayrica:
 //   - btn_test_n : K5 (DEV-OE) butonu. Basiliyken (0) metin yerine Asama 1'in
@@ -26,7 +27,9 @@ module top #(
     parameter BUZZER_OFF     = 1'b1,                // buzzer'in en zayif ottugu seviye (tam susmuyor; 0 daha yuksek, iki kez denendi)
     parameter FONT_FILE      = "font8x16.hex",      // Quartus proje klasorune gore
     parameter TEXT_FILE      = "bootscreen.hex",
-    parameter BLINK_FRAMES   = 16                   // imlec yari periyodu, kare
+    parameter BLINK_FRAMES   = 16,                  // imlec yari periyodu, kare
+    parameter PS2_FILTER     = 256,                 // PS/2 saat filtresi, saat cevrimi (~5 us)
+    parameter PS2_TIMEOUT    = 100_000              // yarim PS/2 cercevesi zaman asimi (2 ms)
 ) (
     input  wire                  clk_50m,
     input  wire                  rst_n,      // K4 DEV-CLR butonu, basili = 0 (asenkron)
@@ -36,7 +39,10 @@ module top #(
     input  wire                  spi_mosi,
     input  wire                  spi_nss,
     output wire                  spi_miso,   // NSS pasifken yuksek empedans
-    output wire                  key_irq,    // tus FIFO'su bos degil (Asama 6; simdilik 0)
+    output wire                  key_irq,    // tus FIFO'su bos degil
+    // PS/2 klavye (yalnizca dinlenir; FPGA bu hatlari hic surmez)
+    input  wire                  ps2_clk,
+    input  wire                  ps2_data,
     output reg                   vga_hs,
     output reg                   vga_vs,
     output reg  [COLOR_BITS-1:0] vga_r,
@@ -108,6 +114,7 @@ module top #(
     wire        rx_valid;
     wire [7:0]  tx_byte;
     wire        spi_active;
+    wire        tx_load;
     wire        frame_end;
 
     spi_slave u_spi (
@@ -121,6 +128,7 @@ module top #(
         .rx_valid  (rx_valid),
         .tx_byte   (tx_byte),
         .active    (spi_active),
+        .tx_load   (tx_load),
         .frame_end (frame_end)
     );
 
@@ -132,6 +140,9 @@ module top #(
     wire [4:0]  cursor_y;
     wire [1:0]  cursor_mode;
     wire        gpu_busy;
+    wire [7:0]  key_byte;       // tus FIFO'sunun basi
+    wire        key_valid;      // FIFO bos degil
+    wire        key_pop;        // bastaki tus okundu
 
     cmd_decoder u_decoder (
         .clk_50m       (clk_50m),
@@ -140,7 +151,10 @@ module top #(
         .rx_byte       (rx_byte),
         .frame_end     (frame_end),
         .tx_byte       (tx_byte),
-        .key_byte      (8'h00),         // Asama 6: tus FIFO'su
+        .tx_load       (tx_load),
+        .key_byte      (key_byte),
+        .key_valid     (key_valid),
+        .key_pop       (key_pop),
         .ram_we        (ram_we),
         .ram_waddr     (ram_waddr),
         .ram_wdata     (ram_wdata),
@@ -151,7 +165,34 @@ module top #(
         .busy          (gpu_busy)
     );
 
-    assign key_irq = 1'b0;              // Asama 6: tus FIFO'su bos degilse 1
+    // -----------------------------------------------------------------------
+    // PS/2 klavye -> tus FIFO'su
+    // -----------------------------------------------------------------------
+    wire [7:0] ps2_code;
+    wire       ps2_valid;
+
+    ps2_rx #(
+        .FILTER_CYCLES  (PS2_FILTER),
+        .TIMEOUT_CYCLES (PS2_TIMEOUT)
+    ) u_ps2 (
+        .clk_50m  (clk_50m),
+        .rst_n    (rst_sync_n),
+        .ps2_clk  (ps2_clk),
+        .ps2_data (ps2_data),
+        .code     (ps2_code),
+        .valid    (ps2_valid)
+    );
+
+    key_fifo u_key_fifo (
+        .clk_50m  (clk_50m),
+        .rst_n    (rst_sync_n),
+        .wr       (ps2_valid),
+        .wr_data  (ps2_code),
+        .rd       (key_pop),
+        .rd_data  (key_byte),
+        .not_empty(key_valid),
+        .irq      (key_irq)
+    );
 
     text_ram #(
         .INIT_FILE (TEXT_FILE)

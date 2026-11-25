@@ -44,10 +44,10 @@ prompt günlüğü (bölüm 8) kodun kendisi kadar önemlidir.
 | `text_renderer` | 80x30 hücre, hücre 8x16 piksel. text_ram'den karakter, attr_ram'den renk, font_rom'dan satır okur. Pipeline gecikmesini hsync/vsync'i de geciktirerek dengeler. |
 | `text_ram` | 2400 hücre × 16 bit, çift portlu M9K RAM (okuma portu renderer, yazma portu cmd_decoder). Hücre = `{attr[7:0], karakter[7:0]}`, adres = satır × 80 + sütun; karakter ve renk tek yazmayla güncellenir (ayrı `attr_ram` yok). Attr: `[6:4]` arka plan, `[2:0]` yazı rengi; bit 2 = kırmızı, bit 1 = yeşil, bit 0 = mavi (klasik PC sırası; ANSI numaralarına çeviri tty'de). `[7]` ve `[3]` bu kartta kullanılmaz. Açılış içeriği `tools/make_bootscreen.py` ile üretilir. |
 | `font_rom` | 256 karakter × 16 satır = 4 KB. Font: **Spleen 8x16** (BSD 2-Clause, `docs/FONT_LICENSE.md`), yerleşim **CP437** (kutu çizme / blok karakterleri 0xB0–0xDF). İçerik `tools/font2hex.py` ile üretilen `font8x16.hex` dosyasından `$readmemh` ile yüklenir (`.mif` değil: aynı dosyayı hem simülasyon hem Quartus okur). |
-| `spi_slave` | Mod 0 (CPOL=0, CPHA=0), MSB önce. SCK/MOSI/NSS 50 MHz ile **2 FF senkronize edilip örneklenir** (ayrı clock domain yok; bu yüzden SCK ≤ 6 MHz). Her baytta MISO'dan tuş FIFO'sunun başı gönderilir (boşsa 0x00). MISO, yükselen kenar örneklendikten 2–3 saat çevrimi sonra bir sonraki bite geçer (master'a neredeyse tam periyot kurulum süresi kalır). NSS pasifken MISO yüksek empedans; SPI girişlerinde FPGA içi zayıf pull-up var (STM32 bağlı değilken rastgele komut oluşmasın). |
+| `spi_slave` | Mod 0 (CPOL=0, CPHA=0), MSB önce. SCK/MOSI/NSS 50 MHz ile **2 FF senkronize edilip örneklenir** (ayrı clock domain yok; bu yüzden SCK ≤ 6 MHz). STATUS cevabı dışındaki her baytta MISO'dan tuş FIFO'sunun başı gönderilir (boşsa 0x00); FIFO yalnızca NOP ile ilerler (bölüm 3). MISO, yükselen kenar örneklendikten 2–3 saat çevrimi sonra bir sonraki bite geçer (master'a neredeyse tam periyot kurulum süresi kalır). NSS pasifken MISO yüksek empedans; SPI girişlerinde FPGA içi zayıf pull-up var (STM32 bağlı değilken rastgele komut oluşmasın). |
 | `cmd_decoder` | SPI bayt akışını komutlara çevirir (bölüm 3). Durum makinesi + saat başına 1 hücre yazan doldurma motoru (CLEAR, SCROLL, FILL_RECT). Koordinatlar mantıksaldır; bellekteki satır = (y + scroll ofseti) mod 30. |
-| `ps2_rx` | PS/2 saat/veri senkronizasyonu, 11 bitlik çerçeve, parite kontrolü. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. |
-| `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. |
+| `ps2_rx` | PS/2 saat/veri senkronizasyonu (2 FF) ve saat filtresi (~5 µs), saatin düşen kenarında örnekleme, 11 bitlik çerçeve; başlangıç, tek parite ve bitiş denetimi (hatalı çerçeve atılır); yarım çerçevede 2 ms zaman aşımı. Ham **scancode** üretir (set 2). Çeviri STM32'de yapılır. FPGA hatları **yalnızca dinler**, klavyeye komut göndermez (Caps Lock ışığı yanmaz). |
+| `key_fifo` | 16 baytlık FIFO. Boş değilse `KEY_IRQ` = 1. Doluyken gelen yeni bayt atılır. |
 | `uart_rx` (opsiyonel) | PC'den gelen ASCII baytları özel önekle (0xF0'dan farklı, ör. 0xE5 + bayt) FIFO'ya koyar. Kartın seri portu RS232 seviyesinde olabilir, STM32'ye **doğrudan bağlanmaz**. |
 | `buzzer` çıkışı | Buzzer (BELL, PIN_141) bu kartta FPGA'dan tamamen susturulamıyor (0 = en yüksek, boşta = orta, 1 = en zayıf ses). `top` pini sürekli 1'de tutar (`BUZZER_OFF`); kalan ses donanımda çözülür (bkz. `docs/PIN_CHECKLIST.md`). |
 | `test_pattern` | Aşama 1'in renk çubukları. K5 "DEV-OE" (PIN_86) basılıyken metin yerine gösterilir; monitörde "sinyal var mı" sorusunu metin modundan ayırmak için. |
@@ -140,8 +140,9 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
   - Yığın taşması kontrolü (yığın sonunda kanarya değeri).
   - HardFault olursa ekrana "panik ekranı" (mavi arka plan, yazmaç dökümü).
 - **Sürücüler:** `gpu` (SPI2 + mutex; tüm ekran erişimi buradan), `kbd`
-  (KEY_IRQ → EXTI → kuyruk; scancode set 2 → ASCII, ABD düzeni; Shift, Ctrl,
-  Caps Lock, oklar, Home/End, Delete), `flash` (sektör silme/yazma), `led`,
+  (KEY_IRQ → EXTI11 → semafor → yüksek öncelikli klavye görevi → karakter kuyruğu;
+  kesme içinde SPI kullanılmaz. Scancode set 2 → ASCII, ABD düzeni; Shift, Ctrl,
+  Caps Lock, oklar, Home/End, Delete, PgUp/PgDn; özel tuş kodları `kernel_layout.h`'de), `flash` (sektör silme/yazma), `led`,
   `button`, `accel` (kart üstü LIS3DSH, SPI1).
 - **Uygulamalar:** `shell`, `edit` (metin editörü), `top`, opsiyonel `snake`.
   Ayrıntılar bölüm 2.3'te.
@@ -280,7 +281,7 @@ Her komut: `[opcode][argümanlar...]`. NSS bir komutun tamamı boyunca düşük 
 
 | Opcode | Ad | Argümanlar | Açıklama |
 |---|---|---|---|
-| 0x00 | NOP | – | Sadece tuş okumak için (MISO'dan tuş gelir) |
+| 0x00 | NOP | – | Tuş okur: aynı baytta MISO'dan FIFO'nun başı gelir (boşsa 0x00) ve FIFO bir ilerler |
 | 0x01 | PUTC_AT | x, y, ch, attr | Tek hücreye yaz |
 | 0x02 | WRITE | x, y, attr, len, ch[len] | Satıra ardışık yaz (len ≤ 80) |
 | 0x03 | CLEAR | attr | Tüm ekranı boşluk + attr ile doldur |
@@ -302,7 +303,11 @@ metin komutları anında işlenir.
 Metin komutlarının ayrıntıları (Aşama 3'te kesinleşti, `cmd_decoder_tb` ile sınanır):
 
 - **Cevap zamanlaması:** SPI'da cevap, sorunun gönderildiği baytta değil bir
-  sonrakinde gelir. STATUS dışındaki her baytta MISO tuş baytını taşır.
+  sonrakinde gelir. STATUS cevabı dışındaki her baytta MISO tuş FIFO'sunun başını taşır.
+- **Tuş tüketimi (Aşama 6'da değişti):** FIFO yalnızca şu durumda ilerler: master'ın
+  gönderdiği bayt bir NOP opcode'u ise **ve** o baytta gerçekten bir tuş gönderilmişse.
+  Diğer komutların baytları sırasında MISO'da görünen tuş FIFO'da kalır. (İlk tasarımda
+  her bayt bir tuş tüketiyordu; uzun bir WRITE sırasında tuşlar kaybolurdu.)
 - **Meşgul:** CLEAR, SCROLL ve FILL_RECT saat çevrimi başına 1 hücre yazar (tam
   ekran 2400 çevrim = 48 µs). Bu sırada STATUS'un meşgul biti 1'dir ve gelen yeni
   CLEAR / SCROLL / FILL_RECT **yok sayılır**. STM32 sürücüsü bu üç komuttan
@@ -318,7 +323,8 @@ Metin komutlarının ayrıntıları (Aşama 3'te kesinleşti, `cmd_decoder_tb` i
   NSS yükselirse yarım kalan komut iptal olur (WRITE'ta o ana kadar yazılan
   hücreler kalır). Bilinmeyen opcode gelirse NSS yükselene kadar her şey yutulur.
 
-Tuş okuma: STM32, KEY_IRQ yüksekken NOP göndererek FIFO'yu boşaltır.
+Tuş okuma: STM32, KEY_IRQ yüksekken tek baytlık NOP çerçeveleri göndererek FIFO'yu
+boşaltır (0x00 gelene kadar).
 Değişiklik gerekirse önce bu tabloyu güncelle, sonra iki tarafı birlikte değiştir.
 
 ## 4. Donanım bağlantısı
@@ -461,4 +467,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **6** (Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **6** (kod yazıldı, simülasyon ve kartta ktest PASS; klavyeli donanım denemesi bekliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

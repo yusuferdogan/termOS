@@ -17,3 +17,4 @@ set_false_path -to [get_ports {buzzer led}]
 # VGA cikislari tek kaydediciden cikar; monitor tarafinda saat olmadigi icin
 # kurulum/tutma kisiti yok.
 set_false_path -to [get_ports {vga_hs vga_vs vga_r[*] vga_g[*] vga_b[*]}]
+set_false_path -from [get_ports {ps2_clk ps2_data}]

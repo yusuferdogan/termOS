@@ -104,6 +104,9 @@ assign_pin key_irq   PIN_53    ;# J4 "P53"  -> STM32 PB11
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_nss
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_sck
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_mosi
+# PS/2 hatlari acik kollektorludur ve bosta 1'dir; klavye takili degilken de 1 okunsun
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to ps2_clk
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to ps2_data
 
 # ---------------------------------------------------------------------------
 # Buzzer — pin baskidan; hangi seviyede sustugu top.v'deki BUZZER_OFF

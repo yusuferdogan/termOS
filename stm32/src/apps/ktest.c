@@ -5,7 +5,7 @@
  * gercek zamanlayiciyla calisir. Her test PASS / FAIL olarak ekrana yazilir;
  * sonuclar ayrica ktest_result[] dizisinde durur (hata ayiklayiciyla okunabilir).
  * FAIL durumunda ktest_fail_line[], tutmayan kontrolun bu dosyadaki satir
- * numarasini verir.
+ * numarasini verir (klavye testinde: 10000 + tutmayan adimin sirasi).
  *
  * Testlerin mantigi C'dedir ve cekirdegin assembly fonksiyonlarini disaridan
  * (bir uygulama gibi) cagirir. Yazmac butunlugu testi assembly gerektirdigi
@@ -293,6 +293,63 @@ static int test_slice(void)
     return 1;
 }
 
+/* 6: scancode -> karakter cevirisi (drivers/kbd.S; klavye takili olmasa da calisir)
+ *
+ * Cevirici durum tuttugu icin (Shift, Ctrl, Caps Lock, onekler) kodlar SIRAYLA
+ * verilir ve her birinin cikisi denetlenir. 0 = "bu kod karakter uretmez".
+ */
+static int test_kbd(void)
+{
+    static const struct { uint8_t code; uint8_t want; } seq[] = {
+        /* 'a' bas, birak */
+        { 0x1C, 'a' }, { 0xF0, 0 }, { 0x1C, 0 },
+        /* sol Shift + a = 'A'; Shift birakilinca yine 'a' */
+        { 0x12, 0 }, { 0x1C, 'A' }, { 0xF0, 0 }, { 0x1C, 0 }, { 0xF0, 0 }, { 0x12, 0 }, { 0x1C, 'a' },
+        /* sag Shift + 1 = '!' ; iki Shift birden, biri birakilinca Shift hala gecerli */
+        { 0x59, 0 }, { 0x16, '!' }, { 0x12, 0 }, { 0xF0, 0 }, { 0x59, 0 }, { 0x16, '!' },
+        { 0xF0, 0 }, { 0x12, 0 }, { 0x16, '1' },
+        /* Caps Lock ac: harf buyur, rakam degismez. Tus basili tutulunca klavye 58'i
+         * tekrarlar; tekrar durumu cevirmemeli (2 basma kodu: tekrar sayilsaydi kapanirdi) */
+        { 0x58, 0 }, { 0x58, 0 }, { 0xF0, 0 }, { 0x58, 0 },
+        { 0x1C, 'A' }, { 0x16, '1' },
+        /* Caps Lock + Shift = kucuk harf; Shift + rakam yine isaret */
+        { 0x12, 0 }, { 0x1C, 'a' }, { 0x16, '!' }, { 0xF0, 0 }, { 0x12, 0 },
+        /* Caps Lock kapat */
+        { 0x58, 0 }, { 0xF0, 0 }, { 0x58, 0 }, { 0x1C, 'a' },
+        /* Ctrl + c = 0x03; Ctrl birakilinca 'c'; sag Ctrl (E0 14) + s = 0x13 */
+        { 0x14, 0 }, { 0x21, 0x03 }, { 0xF0, 0 }, { 0x14, 0 }, { 0x21, 'c' },
+        { 0xE0, 0 }, { 0x14, 0 }, { 0x1B, 0x13 }, { 0xE0, 0 }, { 0xF0, 0 }, { 0x14, 0 }, { 0x1B, 's' },
+        /* oklar ve digerleri (E0 onekli); birakma karakter uretmez */
+        { 0xE0, 0 }, { 0x75, KEY_UP },   { 0xE0, 0 }, { 0xF0, 0 }, { 0x75, 0 },
+        { 0xE0, 0 }, { 0x72, KEY_DOWN }, { 0xE0, 0 }, { 0x6B, KEY_LEFT }, { 0xE0, 0 }, { 0x74, KEY_RIGHT },
+        { 0xE0, 0 }, { 0x6C, KEY_HOME }, { 0xE0, 0 }, { 0x69, KEY_END },  { 0xE0, 0 }, { 0x71, KEY_DELETE },
+        /* ayni kodlar oneksiz: tus takimi rakamlari */
+        { 0x75, '8' }, { 0x6C, '7' },
+        /* E0 12 ("sahte Shift") Shift'i ACMAMALI */
+        { 0xE0, 0 }, { 0x12, 0 }, { 0x1C, 'a' },
+        /* Enter, Backspace, bosluk, Tab, Esc */
+        { 0x5A, KEY_ENTER }, { 0x66, KEY_BACKSPACE }, { 0x29, ' ' }, { 0x0D, KEY_TAB }, { 0x76, KEY_ESC },
+        /* Shift + isaretler */
+        { 0x12, 0 }, { 0x4A, '?' }, { 0x4C, ':' }, { 0x54, '{' }, { 0x0E, '~' }, { 0xF0, 0 }, { 0x12, 0 },
+        { 0x4A, '/' }, { 0x4C, ';' }, { 0x54, '[' }, { 0x0E, '`' },
+        /* bilinmeyen ve tablo disi kodlar */
+        { 0x00, 0 }, { 0x01, 0 }, { 0x83, 0 }, { 0xFF, 0 }, { 0xAA, 0 },
+        /* her seyden sonra durum temiz mi */
+        { 0x1C, 'a' },
+    };
+
+    kbd_reset_state();
+    for (uint32_t i = 0; i < sizeof(seq) / sizeof(seq[0]); i++) {
+        if (kbd_translate(seq[i].code) != seq[i].want) {
+            fail_line = 10000u + i;     /* 10000 + dizideki sira: hangi adimda tutmadi */
+            kbd_reset_state();
+            return 0;
+        }
+    }
+    kbd_reset_state();
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -303,6 +360,7 @@ static const struct {
     { "mesaj kuyrugu",      test_queue },
     { "baglam (yazmaclar)", test_regs  },
     { "zaman dilimi",       test_slice },
+    { "klavye cevirisi",    test_kbd   },
 };
 
 void ktest_task(void *arg)

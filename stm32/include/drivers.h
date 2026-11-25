@@ -46,5 +46,15 @@ void    gpu_putc_at(uint8_t x, uint8_t y, uint8_t ch, uint8_t attr);
 void    gpu_write(uint8_t x, uint8_t y, uint8_t attr, const char *buf, uint32_t len);
 void    gpu_puts(uint8_t x, uint8_t y, uint8_t attr, const char *str);
 void    gpu_cursor(uint8_t x, uint8_t y, uint8_t mode);
+uint8_t gpu_read_key(void);             /* FPGA tus FIFO'sundan bir scancode; bossa 0 */
+
+/* ---- drivers/kbd.S ---- */
+extern volatile uint8_t  kbd_raw_log[KBD_RAW_LOG];  /* son ham scancode'lar (dairesel) */
+extern volatile uint32_t kbd_raw_count;             /* simdiye kadar okunan scancode sayisi */
+void    kbd_init(void);                 /* os_init'ten sonra, os_start'tan once */
+void    kbd_task(void *arg);            /* yuksek oncelikli gorev olarak calistirilir */
+int     kbd_getc(uint32_t timeout_ms);  /* karakter (0..255) ya da -1 (zaman asimi) */
+uint8_t kbd_translate(uint8_t scancode);/* scancode -> karakter; karakter uretmiyorsa 0 */
+void    kbd_reset_state(void);          /* Shift/Ctrl/Caps durumunu sifirlar (ktest icin) */
 
 #endif /* DRIVERS_H */

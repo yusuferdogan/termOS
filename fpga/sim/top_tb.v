@@ -15,7 +15,7 @@
 //           her karede durum degistirir).
 // Ayrica:
 //   - STATUS cevabi ust seviyede MISO pininden okunur (0xD4 mesgul, 0x54 bosta)
-//   - key_irq = 0 (tus FIFO'su Asama 6'da)
+//   - PS/2'den gonderilen scancode'lar key_irq'yu yukseltir ve SPI'dan NOP ile okunur
 //   - buzzer her zaman BUZZER_OFF seviyesinde, led HEARTBEAT_HALF'ta bir degisir
 //   - reset sirasinda cikislar: senkronlar pasif (1), renk siyah, LED sonuk
 
@@ -34,6 +34,9 @@ module top_tb;
 
     reg  sck = 1'b0, mosi = 1'b0, nss = 1'b1;
     wire miso, key_irq;
+    reg  ps2_clk = 1'b1, ps2_data = 1'b1;
+    reg  exp_irq = 1'b0;        // key_irq'nun beklenen degeri
+    reg  irq_check = 1'b1;      // gecis anlarinda denetim kapatilir
 
     wire vga_hs, vga_vs, buzzer, led;
     wire [0:0] vga_r, vga_g, vga_b;
@@ -53,6 +56,8 @@ module top_tb;
         .spi_nss    (nss),
         .spi_miso   (miso),
         .key_irq    (key_irq),
+        .ps2_clk    (ps2_clk),
+        .ps2_data   (ps2_data),
         .vga_hs     (vga_hs),
         .vga_vs     (vga_vs),
         .vga_r      (vga_r),
@@ -104,9 +109,9 @@ module top_tb;
             errors = errors + 1;
             if (errors <= 20) $display("  HATA t=%0t: buzzer = %b, beklenen %b", $time, buzzer, dut.BUZZER_OFF);
         end
-        if (key_irq !== 1'b0) begin
+        if (irq_check && key_irq !== exp_irq) begin
             errors = errors + 1;
-            if (errors <= 20) $display("  HATA t=%0t: key_irq = %b, beklenen 0", $time, key_irq);
+            if (errors <= 20) $display("  HATA t=%0t: key_irq = %b, beklenen %b", $time, key_irq, exp_irq);
         end
         if (dut.rst_sync_n) begin
             led_clks = led_clks + 1;
@@ -152,6 +157,24 @@ module top_tb;
             #(SPI_HALF);
             nss = 1'b1;
             #(SPI_HALF + 100);
+        end
+    endtask
+
+    // --- PS/2 klavye modeli: bir cerceve (12,5 kHz)
+    task ps2_send;
+        input [7:0] d;
+        reg [10:0] f;
+        integer k;
+        begin
+            f = {1'b1, ~(^d), d, 1'b0};        // bitis, tek parite, veri, baslangic
+            for (k = 0; k < 11; k = k + 1) begin
+                ps2_data = f[k];
+                #20000; ps2_clk = 1'b0;
+                #40000; ps2_clk = 1'b1;
+                #20000;
+            end
+            ps2_data = 1'b1;
+            #40000;
         end
     endtask
 
@@ -242,6 +265,29 @@ module top_tb;
         // imleci yanip sonen moda al: CURSOR (3, 4) mod 2
         spi_begin; spi_xfer(8'h05); spi_xfer(8'd3); spi_xfer(8'd4); spi_xfer(8'd2); spi_end;
         chk.exp_cur_mode = 2;
+
+        // ---- PS/2 -> FIFO -> SPI: 'A' bas (1C), birak (F0 1C)
+        irq_check = 1'b0;
+        ps2_send(8'h1C);
+        #1000;
+        exp_irq = 1'b1; irq_check = 1'b1;       // ilk koddan sonra key_irq = 1 ve oyle kalir
+        ps2_send(8'hF0);
+        ps2_send(8'h1C);
+        #1000;
+        // baska bir komut tusu tuketmez (CURSOR ayni degerlerle), STATUS da tuketmez
+        spi_begin; spi_xfer(8'h05); spi_xfer(8'd3); spi_xfer(8'd4); spi_xfer(8'd2); spi_end;
+        spi_begin; spi_xfer(8'h07); spi_xfer(8'h00); spi_end;
+        if (q !== 8'h54) begin errors = errors + 1; $display("  HATA: tus beklerken STATUS = %h", q); end
+        // NOP'larla oku: 1C, F0, 1C, sonra bos (00)
+        spi_begin;
+        spi_xfer(8'h00); if (q !== 8'h1C) begin errors = errors + 1; $display("  HATA: 1. tus = %h, beklenen 1c", q); end
+        spi_xfer(8'h00); if (q !== 8'hF0) begin errors = errors + 1; $display("  HATA: 2. tus = %h, beklenen f0", q); end
+        irq_check = 1'b0;                       // son tus okunurken key_irq duser
+        spi_xfer(8'h00); if (q !== 8'h1C) begin errors = errors + 1; $display("  HATA: 3. tus = %h, beklenen 1c", q); end
+        exp_irq = 1'b0;
+        spi_xfer(8'h00); if (q !== 8'h00) begin errors = errors + 1; $display("  HATA: bos FIFO = %h, beklenen 00", q); end
+        irq_check = 1'b1;
+        spi_end;
 
         // ---- Kare 3 ve 4: yanip sonen imlec (her karede durum degistirir)
         wait (chk.frames == 5);

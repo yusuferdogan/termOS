@@ -125,6 +125,32 @@
 #define QUEUE_HEAD          8
 #define QUEUE_COUNT         12
 
+/* ======================================================================== */
+/* Klavye (Asama 6)                                                         */
+/* ======================================================================== */
+
+/* Ozel tuslar tek bayta eslenir (0x80 ve ustu; ASCII ile cakismaz). */
+#define KEY_UP              0x80
+#define KEY_DOWN            0x81
+#define KEY_LEFT            0x82
+#define KEY_RIGHT           0x83
+#define KEY_HOME            0x84
+#define KEY_END             0x85
+#define KEY_DELETE          0x86
+#define KEY_PGUP            0x87
+#define KEY_PGDN            0x88
+#define KEY_BACKSPACE       0x08
+#define KEY_TAB             0x09
+#define KEY_ENTER           0x0A
+#define KEY_ESC             0x1B
+/* Ctrl + harf = harfin alt 5 biti (Ctrl+C = 0x03, Ctrl+S = 0x13, Ctrl+Q = 0x11) */
+
+#define KBD_QUEUE_LEN       32      /* cevrilmis karakter kuyrugu */
+#define KBD_RAW_LOG         8       /* son ham scancode'lar (2'nin kuvveti) */
+#define KBD_POLL_MS         50      /* kesme kacarsa KEY_IRQ pinine bu aralikla bakilir */
+#define KBD_DRAIN_MAX       32      /* bir uyanista en fazla okunan bayt */
+#define KBD_IRQ_PRIO        0x80    /* EXTI onceligi: SysTick/PendSV'den yuksek */
+
 /* Istisna donus degeri: thread modu, PSP, FPU cercevesi yok */
 #define EXC_RETURN_THREAD_PSP   0xFFFFFFFD
 #define EXC_RETURN_NO_FPU_BIT   0x10    /* bit 4 = 0 ise yiginda FPU cercevesi var */

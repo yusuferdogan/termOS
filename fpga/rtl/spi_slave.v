@@ -31,6 +31,7 @@ module spi_slave (
     output reg  [7:0] rx_byte,
     output reg        rx_valid,     // 1 cevrimlik darbe
     input  wire [7:0] tx_byte,      // bir sonraki baytta gonderilecek deger
+    output wire       tx_load,      // 1 cevrim: tx_byte bu cevrimde kaydirma yazmacina aliniyor
     output wire       active,       // NSS dusuk (senkronize)
     output wire       frame_end     // NSS yukseldi: 1 cevrimlik darbe
 );
@@ -99,6 +100,10 @@ module spi_slave (
             end
         end
     end
+
+    // tx_byte'in yuklendigi cevrim (yukaridaki if zincirindeki iki yukleme dali).
+    // Ust modul, o baytta master'a NE gonderildigini bununla bilir (tus FIFO'su icin).
+    assign tx_load = active && (nss_fall || (load_d && !sck_rise));
 
     assign spi_miso = active ? tx_shift[7] : 1'bz;
 

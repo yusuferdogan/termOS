@@ -39,11 +39,16 @@ module cmd_decoder_tb;
     wire [7:0]  rx_byte, tx_byte;
     wire        rx_valid, active, frame_end;
     reg  [7:0]  key_byte = 8'h00;
+    reg         key_valid = 1'b0;
+    wire        key_pop;
+    wire        tx_load;
+    integer     pops = 0;
+    always @(posedge clk) if (key_pop) pops = pops + 1;
 
     spi_slave u_spi (
         .clk_50m (clk), .rst_n (rst_n),
         .spi_sck (sck), .spi_mosi (mosi), .spi_nss (nss), .spi_miso (miso),
-        .rx_byte (rx_byte), .rx_valid (rx_valid), .tx_byte (tx_byte),
+        .rx_byte (rx_byte), .rx_valid (rx_valid), .tx_byte (tx_byte), .tx_load (tx_load),
         .active (active), .frame_end (frame_end)
     );
 
@@ -59,7 +64,8 @@ module cmd_decoder_tb;
     cmd_decoder dut (
         .clk_50m (clk), .rst_n (rst_n),
         .rx_valid (rx_valid), .rx_byte (rx_byte), .frame_end (frame_end),
-        .tx_byte (tx_byte), .key_byte (key_byte),
+        .tx_byte (tx_byte), .tx_load (tx_load),
+        .key_byte (key_byte), .key_valid (key_valid), .key_pop (key_pop),
         .ram_we (ram_we), .ram_waddr (ram_waddr), .ram_wdata (ram_wdata),
         .scroll_offset (scroll_offset),
         .cursor_x (cursor_x), .cursor_y (cursor_y), .cursor_mode (cursor_mode),
@@ -321,27 +327,65 @@ module cmd_decoder_tb;
         begin
             half = half_ns;
 
-            // 1. STATUS: bosta 0x54, bir sonraki baytta; ardindan tus bayti
-            key_byte = 8'hA7;
+            // 1. STATUS: bosta 0x54, bir sonraki baytta; ardindan tus bayti.
+            //    key_pop yalnizca "NOP gonderildi VE o baytta tus gitti" ise gelir:
+            //    STATUS opcode'u NOP degil (pop yok), STATUS cevabinin gittigi
+            //    bayt NOP ama giden sey tus degil (pop yok), ucuncu bayt NOP ve
+            //    tus gitti (pop var).
+            key_byte = 8'hA7; key_valid = 1'b1; pops = 0;
             spi_begin;
             spi_xfer(8'h07);
             checks = checks + 1; if (q !== 8'hA7) fail("STATUS baytinda MISO (tus)", q, 8'hA7);
+            #100; checks = checks + 1; if (pops !== 0) fail("STATUS opcode'unda pop", pops, 0);
             spi_xfer(8'h00);
             checks = checks + 1; if (q !== 8'h54) fail("STATUS cevabi", q, 8'h54);
+            #100; checks = checks + 1; if (pops !== 0) fail("STATUS cevabi baytinda pop", pops, 0);
             spi_xfer(8'h00);
             checks = checks + 1; if (q !== 8'hA7) fail("STATUS'tan sonraki bayt (tus)", q, 8'hA7);
+            #100; checks = checks + 1; if (pops !== 1) fail("NOP + tus: pop sayisi", pops, 1);
             spi_end;
 
-            // 2. NOP akisi: her baytta tus bayti
-            key_byte = 8'h3C;
+            // 2. NOP akisi: her baytta tus bayti, her NOP bir pop
+            key_byte = 8'h3C; pops = 0;
             spi_begin;
             for (i = 0; i < 4; i = i + 1) begin
                 spi_xfer(8'h00);
                 checks = checks + 1; if (q !== 8'h3C) fail("NOP baytinda MISO", q, 8'h3C);
             end
             spi_end;
-            key_byte = 8'h00;
-            compare("NOP/STATUS sonrasi");
+            checks = checks + 1; if (pops !== 4) fail("4 NOP: pop sayisi", pops, 4);
+
+            // 2b. FIFO bos: NOP pop uretmez, MISO 0x00
+            key_byte = 8'h00; key_valid = 1'b0; pops = 0;
+            spi_begin; spi_xfer(8'h00); spi_xfer(8'h00); spi_end;
+            checks = checks + 1; if (q !== 8'h00) fail("bos FIFO'da MISO", q, 8'h00);
+            checks = checks + 1; if (pops !== 0) fail("bos FIFO'da pop", pops, 0);
+
+            // 2c. Tus beklerken baska komutlar: MISO'da tus gorunur ama pop YOK.
+            //     Veri/arguman baytlari 0x00 olsa bile (NOP ile ayni deger) pop olmaz.
+            key_byte = 8'h5A; key_valid = 1'b1; pops = 0;
+            s_putc(8'd0, 8'd0, 8'h00, 8'h00);
+            wbuf[0] = 8'h00; wbuf[1] = 8'h00; wbuf[2] = 8'h00;
+            s_write(8'd0, 8'd0, 8'h00, 3);
+            s_cursor(8'd0, 8'd0, 8'd0);
+            spi_begin; spi_xfer(8'hEE); spi_xfer(8'h00); spi_xfer(8'h00); spi_end;  // bilinmeyen opcode + 0'lar
+            checks = checks + 1; if (pops !== 0) fail("komut baytlarinda pop", pops, 0);
+            //     Ayni cercevede komuttan sonra NOP: pop var
+            spi_begin; spi_xfer(8'h05); spi_xfer(8'd0); spi_xfer(8'd0); spi_xfer(8'd0); spi_xfer(8'h00); spi_end;
+            checks = checks + 1; if (q !== 8'h5A) fail("komut + NOP: MISO", q, 8'h5A);
+            checks = checks + 1; if (pops !== 1) fail("komut + NOP: pop sayisi", pops, 1);
+            //     Yarim kalan NOP bayti (NSS erken yukselir): pop yok
+            pops = 0;
+            spi_begin;
+            mosi = 1'b0;
+            for (i = 0; i < 5; i = i + 1) begin #(half); sck = 1'b1; #(half); sck = 1'b0; end
+            spi_end;
+            checks = checks + 1; if (pops !== 0) fail("yarim NOP baytinda pop", pops, 0);
+
+            key_byte = 8'h00; key_valid = 1'b0;
+            s_clear(8'h07);         // 2c'de yazilan hucreleri temizle
+            wait_idle_spi;
+            compare("NOP/STATUS/tus sonrasi");
 
             // 5a. CLEAR + mesgul biti
             s_clear(8'h17);

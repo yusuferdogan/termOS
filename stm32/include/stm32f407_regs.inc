@@ -25,6 +25,8 @@
 .equ RCC_CFGR,          0x08            /* 7.3.3  saat secimi ve bolucular */
 .equ RCC_AHB1ENR,       0x30            /* 7.3.10 AHB1 cevre birimi saatleri */
 .equ RCC_APB1ENR,       0x40            /* 7.3.13 APB1 cevre birimi saatleri */
+.equ RCC_APB2ENR,       0x44            /* 7.3.14 APB2 cevre birimi saatleri */
+.equ RCC_APB2ENR_SYSCFGEN, (1 << 14)
 
 .equ RCC_CR_HSEON,      (1 << 16)
 .equ RCC_CR_HSERDY,     (1 << 17)
@@ -82,6 +84,21 @@
 .equ SPI_SR_RXNE,       (1 << 0)        /* alma tamponu dolu */
 .equ SPI_SR_TXE,        (1 << 1)        /* gonderme tamponu bos */
 .equ SPI_SR_BSY,        (1 << 7)        /* aktarim suruyor */
+
+/* ---- SYSCFG (RM0090 bolum 9.2) ve EXTI (bolum 12.3) ---- */
+.equ SYSCFG_BASE,       0x40013800
+.equ SYSCFG_EXTICR3,    0x10            /* 9.2.5 EXTI8..11 hangi porttan: 4'er bit */
+.equ EXTI_BASE,         0x40013C00
+.equ EXTI_IMR,          0x00            /* 12.3.1 kesme maskesi (1 = acik) */
+.equ EXTI_RTSR,         0x08            /* 12.3.3 yukselen kenarda tetikle */
+.equ EXTI_FTSR,         0x0C            /* 12.3.4 dusen kenarda tetikle */
+.equ EXTI_PR,           0x14            /* 12.3.6 bekleyen kesme (1 yazinca silinir) */
+.equ EXTI_PORT_B,       1               /* EXTICR alan degeri: port B */
+
+/* ---- NVIC (PM0214 4.3) ---- */
+.equ NVIC_ISER0,        0xE000E100      /* kesme acma: IRQ n -> ISER[n / 32], bit n % 32 */
+.equ NVIC_IPR0,         0xE000E400      /* oncelik: IRQ n icin 1 bayt (ust 4 bit gecerli) */
+.equ IRQ_EXTI15_10,     40              /* RM0090 tablo "Vector table": EXTI hat 10..15 */
 
 /* ---- Cekirdek cevre birimleri (PM0214) ---- */
 .equ SYST_CSR,          0xE000E010      /* PM0214 4.5.1 SysTick kontrol/durum */
