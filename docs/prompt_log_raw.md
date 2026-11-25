@@ -188,3 +188,15 @@ doğru dönüştürüyü aldım bir deneyelm mi
 ekran simsiyah hiç görüntü yok
 ~~~~
 
+## #032 — 2026-11-25 12:12:55 (oturum 0d869941)
+
+~~~~text
+D8yanıp sönüyor monitörde hiç yazı yok sadece siyah ekran, çözünürlük yazmıyor. USB kablosu var takılı. dev-oe bir değişiklik yapmadı
+~~~~
+
+## #033 — 2026-11-25 12:13:14 (oturum 0d869941)
+
+~~~~text
+dur geldiii usb tam takamamısıımm
+~~~~
+
