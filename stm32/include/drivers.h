@@ -15,10 +15,6 @@
  * baslamazsa HSI'da kalir ve 16000000 dondurur. */
 uint32_t clock_init(void);
 
-/* ---- drivers/delay.S ---- */
-void delay_init(uint32_t core_hz);      /* SysTick'i 1 ms'lik periyoda kurar (kesmesiz) */
-void delay_ms(uint32_t ms);             /* bekler (mesgul bekleme) */
-
 /* ---- drivers/gpio.S ---- */
 /* cfg: GPIO_CFG_* sabitlerinin VEYA'si. Kesmeye karsi guvenli DEGIL. */
 void gpio_config(uint32_t port_base, uint32_t pin, uint32_t cfg);
@@ -36,7 +32,9 @@ uint8_t spi2_xfer(uint8_t out);         /* bir bayt gonder, ayni anda geleni don
 void    spi2_select(void);              /* NSS dusuk */
 void    spi2_deselect(void);            /* aktarim bitince NSS yuksek */
 
-/* ---- drivers/gpu.S ---- */
+/* ---- drivers/gpu.S ----
+ * Hepsi gpu_mutex ile korunur; os_init'ten sonra, gorevden ya da acilistan cagrilir. */
+extern volatile uint32_t gpu_error_count;   /* cevapsiz kalan gpu_wait_ready sayisi */
 void    gpu_init(uint32_t br);
 uint8_t gpu_status(void);               /* 0x54 bosta, 0xD4 mesgul */
 int     gpu_wait_ready(void);           /* 0 = hazir, -1 = zaman asimi / cevap yok */

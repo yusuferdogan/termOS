@@ -46,6 +46,7 @@
 .equ RCC_AHB1ENR_GPIOBEN, (1 << 1)
 .equ RCC_AHB1ENR_GPIODEN, (1 << 3)
 .equ RCC_APB1ENR_SPI2EN,  (1 << 14)
+.equ RCC_AHB1ENR_CCMDATARAMEN, (1 << 20)   /* CCM RAM saati (reset'te zaten acik) */
 
 /* ---- FLASH arayuzu (RM0090 bolum 3.9) ---- */
 .equ FLASH_ACR,         0x00            /* 3.9.1 erisim kontrol */
@@ -87,9 +88,14 @@
 .equ SYST_RVR,          0xE000E014      /* PM0214 4.5.2 yeniden yukleme degeri */
 .equ SYST_CVR,          0xE000E018      /* PM0214 4.5.3 o anki deger */
 .equ SYST_CSR_ENABLE,    (1 << 0)
+.equ SYST_CSR_TICKINT,   (1 << 1)       /* sayac 0 olunca kesme uret */
 .equ SYST_CSR_CLKSOURCE, (1 << 2)       /* 1 = islemci saati */
 .equ SYST_CSR_COUNTFLAG, (1 << 16)      /* sayac 0 oldu (okuyunca silinir) */
 
+.equ SCB_ICSR,          0xE000ED04      /* PM0214 4.4.3 kesme kontrol/durum */
+.equ SCB_ICSR_PENDSVSET, (1 << 28)      /* PendSV'yi beklemeye al */
+.equ SCB_SHPR3,         0xE000ED20      /* PM0214 4.4.8 [23:16] PendSV, [31:24] SysTick onceligi */
+.equ SCB_SHPR3_LOWEST,  0xF0F00000      /* ikisi de en dusuk oncelik (F407: 4 bit) */
 .equ SCB_CPACR,         0xE000ED88      /* PM0214 4.6.1 yardimci islemci erisimi */
 .equ SCB_CPACR_FPU,     (0xF << 20)     /* CP10 + CP11 tam erisim */
 

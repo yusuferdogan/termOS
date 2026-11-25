@@ -75,4 +75,60 @@
 #define GPIO_CFG_PULLDOWN   0x040
 #define GPIO_CFG_AF(n)      ((n) << 7)  /* bit [10:7] alternatif fonksiyon */
 
+/* ======================================================================== */
+/* Cekirdek (Asama 5)                                                       */
+/* ======================================================================== */
+
+#define OS_MAX_TASKS        8       /* 2'nin kuvveti olmali (zamanlayici & 7 kullanir) */
+#define OS_SLICE_TICKS      10      /* ayni oncelikte zaman dilimi (ms) */
+#define OS_IDLE_STACK_BYTES 512
+
+/* Oncelik: buyuk sayi = yuksek oncelik. 0 yalnizca bosta gorevi icindir. */
+#define OS_PRIO_IDLE        0
+#define OS_PRIO_LOW         1
+#define OS_PRIO_NORMAL      2
+#define OS_PRIO_HIGH        3
+
+/* Gorev durumlari */
+#define TASK_FREE           0       /* yuva bos */
+#define TASK_READY          1       /* calisabilir (calisan gorev de READY'dir) */
+#define TASK_SLEEPING       2       /* os_sleep: TCB_WAKE tick sonra uyanir */
+#define TASK_BLOCKED        3       /* bir nesneyi (TCB_WAIT) bekliyor */
+#define TASK_FAULT          4       /* yigin tasmasi goruldu, durduruldu */
+
+/* TCB (gorev kontrol blogu) alan ofsetleri; C karsiligi kernel.h'de os_tcb_t */
+#define TCB_SP              0       /* u32 kayitli yigin isaretcisi (PSP) */
+#define TCB_STATE           4       /* u8  TASK_* */
+#define TCB_PRIO            5       /* u8  OS_PRIO_* */
+#define TCB_ID              6       /* u8  yuva numarasi */
+#define TCB_SLICE           7       /* u8  kalan zaman dilimi (tick) */
+#define TCB_WAKE            8       /* u32 kalan uyku / zaman asimi (tick); 0 = suresiz */
+#define TCB_WAIT            12      /* u32 beklenen nesnenin adresi (0 = yok) */
+#define TCB_MSG             16      /* u32 uyanma nedeni: 0 nesne, 1 zaman asimi */
+#define TCB_STACK_LO        20      /* u32 yiginin en dusuk adresi (kanarya burada) */
+#define TCB_STACK_SIZE      24      /* u32 yigin boyutu (bayt) */
+#define TCB_NAME            28      /* u32 ad (const char *) */
+#define TCB_SIZE            32
+
+#define STACK_CANARY        0xDEADC0DE  /* yiginin en altindaki sozcuk */
+#define STACK_FILL          0xA5A5A5A5  /* kullanilmamis yigin deseni */
+
+/* Bekleme suresi argumanlari */
+#define OS_NO_WAIT          0
+#define OS_WAIT_FOREVER     0xFFFFFFFF
+
+/* Semafor ve kuyruk alan ofsetleri (os_sem_t, os_queue_t) */
+#define SEM_COUNT           0
+#define SEM_MAX             4
+#define QUEUE_BUF           0
+#define QUEUE_CAP           4       /* gonderenler bu alanin ADRESINDE bekler */
+#define QUEUE_HEAD          8
+#define QUEUE_COUNT         12
+
+/* Istisna donus degeri: thread modu, PSP, FPU cercevesi yok */
+#define EXC_RETURN_THREAD_PSP   0xFFFFFFFD
+#define EXC_RETURN_NO_FPU_BIT   0x10    /* bit 4 = 0 ise yiginda FPU cercevesi var */
+#define XPSR_THUMB              0x01000000
+#define CONTROL_USE_PSP         2
+
 #endif /* KERNEL_LAYOUT_H */

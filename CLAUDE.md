@@ -127,8 +127,15 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
   - En fazla 8 görev, statik TCB ve statik yığınlar (varsayılan 1 KB; shell ve
     editör 2 KB).
   - SysTick 1 kHz tick; bağlam değişimi **PendSV** (en düşük öncelik) ile.
-  - Öncelikli round-robin. `os_sleep(ms)`, `os_yield()`, mutex, sayan semafor,
-    sabit boyutlu mesaj kuyruğu. Boşta görevi `WFI` yapar.
+  - Öncelikli round-robin: 4 öncelik (0 boşta … 3 yüksek), aynı öncelikte 10 ms'lik
+    zaman dilimi. `os_sleep(ms)`, `os_yield()`, mutex (iç içe kilit ve öncelik
+    mirası yok), sayan semafor, 32 bitlik sözcüklerden oluşan mesaj kuyruğu.
+    Boşta görevi `WFI` yapar. Ayrıntı ve bağlam değişimi diyagramı: `docs/KERNEL.md`.
+  - Aşama 5 kararları: görevler Aşama 7'ye kadar ayrıcalıklı çalışır ve çekirdek
+    fonksiyonlarını doğrudan çağırır; sabit bloklu ayırıcı (`kmem_alloc`) ilk
+    kullanıcısı olan VFS ile birlikte Aşama 8'de yazılır; `ktest` shell gelene
+    kadar açılışta otomatik çalışır (test mantığı C'de, yazmaç bütünlüğü testi
+    assembly'de).
   - FPU bağlamı: tembel yığınlama açık, EXC_RETURN'e göre FPU yazmaçlarını sakla.
   - Yığın taşması kontrolü (yığın sonunda kanarya değeri).
   - HardFault olursa ekrana "panik ekranı" (mavi arka plan, yazmaç dökümü).
@@ -454,4 +461,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **5** (Aşama 1, 2 ve 4 monitörde doğrulandı; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **5** (kod yazıldı, kartta ktest 6/6 PASS; monitör teyidi bekleniyor. Aşama 1, 2 ve 4 monitörde doğrulandı; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
