@@ -1,0 +1,52 @@
+/*
+ * drivers.h — assembly ile yazilmis fonksiyonlarin C prototipleri (Asama 4)
+ *
+ * Buradaki her fonksiyon src/kernel/ ya da src/drivers/ altindaki bir .S
+ * dosyasindadir ve AAPCS cagri kuralina uyar.
+ */
+#ifndef DRIVERS_H
+#define DRIVERS_H
+
+#include <stdint.h>
+#include "kernel_layout.h"
+
+/* ---- kernel/clock.S ---- */
+/* HSE + PLL ile 168 MHz'e gecer. Donus: cekirdek saati (Hz). HSE ya da PLL
+ * baslamazsa HSI'da kalir ve 16000000 dondurur. */
+uint32_t clock_init(void);
+
+/* ---- drivers/delay.S ---- */
+void delay_init(uint32_t core_hz);      /* SysTick'i 1 ms'lik periyoda kurar (kesmesiz) */
+void delay_ms(uint32_t ms);             /* bekler (mesgul bekleme) */
+
+/* ---- drivers/gpio.S ---- */
+/* cfg: GPIO_CFG_* sabitlerinin VEYA'si. Kesmeye karsi guvenli DEGIL. */
+void gpio_config(uint32_t port_base, uint32_t pin, uint32_t cfg);
+
+/* ---- drivers/led.S ---- */
+void led_init(void);
+void led_on(uint32_t led);              /* LED_GREEN / ORANGE / RED / BLUE */
+void led_off(uint32_t led);
+void led_toggle(uint32_t led);
+
+/* ---- drivers/spi2.S ---- */
+void    spi2_init(uint32_t br);         /* br: SPI_BR_DIV* */
+void    spi2_set_speed(uint32_t br);
+uint8_t spi2_xfer(uint8_t out);         /* bir bayt gonder, ayni anda geleni dondur */
+void    spi2_select(void);              /* NSS dusuk */
+void    spi2_deselect(void);            /* aktarim bitince NSS yuksek */
+
+/* ---- drivers/gpu.S ---- */
+void    gpu_init(uint32_t br);
+uint8_t gpu_status(void);               /* 0x54 bosta, 0xD4 mesgul */
+int     gpu_wait_ready(void);           /* 0 = hazir, -1 = zaman asimi / cevap yok */
+int     gpu_clear(uint8_t attr);                                /* bitene kadar bekler */
+int     gpu_scroll(uint8_t n);                                  /* bitene kadar bekler */
+int     gpu_fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h,
+                      uint8_t ch, uint8_t attr);                /* bitene kadar bekler */
+void    gpu_putc_at(uint8_t x, uint8_t y, uint8_t ch, uint8_t attr);
+void    gpu_write(uint8_t x, uint8_t y, uint8_t attr, const char *buf, uint32_t len);
+void    gpu_puts(uint8_t x, uint8_t y, uint8_t attr, const char *str);
+void    gpu_cursor(uint8_t x, uint8_t y, uint8_t mode);
+
+#endif /* DRIVERS_H */
