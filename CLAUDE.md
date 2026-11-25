@@ -431,4 +431,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **2** (Aşama 1 ve 2: simülasyon ve Quartus derlemesi tamam; ikisinin de monitör kontrolü, VGA girişli ekran ya da doğru yönlü dönüştürücü gelince yapılacak)
+Güncel aşama: **3** (Aşama 2 monitörde doğrulandı, 2026-11-25. Aşama 1'in renk çubukları K5 ile gösteriliyor; kullanıcı teyidi bekleniyor)

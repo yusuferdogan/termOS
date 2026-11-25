@@ -200,3 +200,9 @@ D8yanıp sönüyor monitörde hiç yazı yok sadece siyah ekran, çözünürlük
 dur geldiii usb tam takamamısıımm
 ~~~~
 
+## #034 — 2026-11-25 12:16:28 (oturum 0d869941)
+
+~~~~text
+masaüstüne fgpa.jpg olarak kaydettım
+~~~~
+

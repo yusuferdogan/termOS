@@ -59,11 +59,11 @@ Kartta ayrı bir reset butonu yok.
 | `led` | D8 P84 | 84 | G/Ç | ✅ donanım | **0 = yanar.** Kalp atışı, 1 Hz |
 | `btn_test_n` | K5 DEV-OE P86 | 86 | G/Ç, çift amaçlı: DEV_OE | ✅ donanım | Basılı = 0 |
 | `buzzer` | BELL P141 | 141 | G/Ç | ✅ donanım | 0 = en yüksek ses, 1 = en zayıf (ince) ses; **tam susmuyor** |
-| `vga_hs` | VGA HS P142 | 142 | G/Ç | 📋 baskı | |
-| `vga_vs` | VGA VS P143 | 143 | G/Ç | 📋 baskı | |
-| `vga_r` | VGA R P2 | 2 | G/Ç | 📋 baskı | |
-| `vga_g` | VGA G P1 | 1 | G/Ç | 📋 baskı | |
-| `vga_b` | VGA B P144 | 144 | G/Ç | 📋 baskı | |
+| `vga_hs` | VGA HS P142 | 142 | G/Ç | ✅ donanım | Monitörde doğru görüntü (2026-11-25) |
+| `vga_vs` | VGA VS P143 | 143 | G/Ç | ✅ donanım | Monitörde doğru görüntü (2026-11-25) |
+| `vga_r` | VGA R P2 | 2 | G/Ç | ✅ donanım | Monitörde doğru görüntü (2026-11-25) |
+| `vga_g` | VGA G P1 | 1 | G/Ç | ✅ donanım | Monitörde doğru görüntü (2026-11-25) |
+| `vga_b` | VGA B P144 | 144 | G/Ç | ✅ donanım | Monitörde doğru görüntü (2026-11-25) |
 | `ps2_clk` | PS/2 SCK P11 | 11 | G/Ç | 📋 baskı | Aşama 6 |
 | `ps2_data` | PS/2 DATA P10 | 10 | G/Ç | 📋 baskı | Aşama 6 |
 | `uart_rx` | MAX232 RX P114 | 114 | G/Ç | 📋 baskı | Opsiyonel. "RX"in FPGA girişi olduğu varsayıldı, doğrulanmadı |
@@ -84,7 +84,9 @@ Kartta ayrı bir reset butonu yok.
       gerekiyor: buzzer'ın deliğini bantlamak (geri alınabilir) ya da buzzer'ı sökmek.
       2026-11-24: 0 seviyesi tekrar denendi, daha yüksek çıktı (1 = en zayıf, iki kez
       doğrulandı). 10 kat bant sesi yeterince kesmedi.
-- [ ] VGA hatlarındaki seri dirençlerin değeri bilinmiyor; parlaklık monitörde görülecek.
+- [x] VGA: VGA→HDMI dönüştürücü üzerinden monitörde net ve parlak görüntü
+      (`docs/img/stage2_monitor.jpg`). Dönüştürücünün USB gücü tam takılı olmalı;
+      değilse ekran simsiyah kalıyor. Fotoğrafta beyaz hafif pembemsi; nedeni belirsiz.
 - [ ] PS/2 hatlarının hangi gerilime çekildiği bilinmiyor (5 V olabilir; Aşama 6'dan önce ölçülecek).
 
 ## 4. STM32 bağlantısı (SPI + KEY_IRQ) — henüz seçilmedi
