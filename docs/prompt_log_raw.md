@@ -505,3 +505,9 @@ hepsini denedim oldu, aşama 13 planla uygula
 kapattım
 ~~~~
 
+## #080 — 2026-12-02 15:51:34 (oturum 0d869941)
+
+~~~~text
+tüm testler tamam
+~~~~
+
