@@ -362,8 +362,10 @@ void demo_task(void *arg)
             n = sys_sync();             /* ~1-2 s: flash sektoru silinirken sistem durur */
             if (n < 0) {
                 out_error("sync", n);
+            } else if (n == 1) {
+                out("degisiklik yok: flash'a yazilmadi\n");
             } else {
-                out("flash'a kaydedildi (ayrinti: cat /proc/fs)\n");
+                out(ESC "[32mflash'a kaydedildi" ESC "[0m (ayrinti: cat /proc/fs)\n");
             }
         } else if (str_eq(line, "pwd")) {
             static char cwd[FS_PATH_MAX];

@@ -24,7 +24,7 @@ int      sys_lseek(int fd, int32_t off, uint32_t whence);  /* yeni konum */
 int      sys_mkdir(const char *path);
 int      sys_unlink(const char *path);                     /* dosya ya da bos klasor */
 int      sys_rename(const char *old_path, const char *new_path);   /* hedef varsa -E_EXIST */
-int      sys_sync(void);                                   /* goruntuyu flash'a yazar; ~1-2 s */
+int      sys_sync(void);                                   /* flash'a yazar (~1-2 s): 0 yazildi, 1 degisiklik yoktu */
 int      sys_stat(const char *path, struct sys_stat *st);
 int      sys_readdir(int fd, struct sys_dirent *ent);      /* 1 = girdi okundu, 0 = klasor bitti */
 int      sys_chdir(const char *path);

@@ -263,9 +263,7 @@ int k_sys_getcwd(char *buf, uint32_t n)
 
 int k_sys_sync(void)
 {
-    int r = fs_sync();
-
-    return r < 0 ? r : 0;
+    return fs_sync();                   /* 0 yazildi, 1 degisiklik yoktu, -E_IO */
 }
 
 int k_sys_tty_mode(uint32_t mode)

@@ -457,3 +457,15 @@ yanlıs oldu. tum komutlar calıstı sıyah reset de calıstı asama 10 planla u
 kapattım
 ~~~~
 
+## #072 — 2026-12-02 14:33:30 (oturum 0d869941)
+
+~~~~text
+siyah resetten sonra /home/a.txt siliniyor
+~~~~
+
+## #073 — 2026-12-02 14:34:36 (oturum 0d869941)
+
+~~~~text
+kapattım
+~~~~
+
