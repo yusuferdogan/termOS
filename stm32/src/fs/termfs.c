@@ -636,14 +636,15 @@ int termfs_make_defaults(void)
         return r;
     }
     if ((r = put_file(etc, "rc",
-                      "# /etc/rc - acilis betigi (Asama 11'de shell calistiracak)\n"
-                      "echo TermOS hazir\n")) < 0 ||
+                      "# /etc/rc - acilis betigi: shell her acilista bu dosyayi calistirir\n"
+                      "cat /etc/motd\n")) < 0 ||
         (r = put_file(etc, "motd",
                       "TermOS'a hos geldin!\n"
-                      "STM32F407 + FPGA metin GPU'su uzerinde calisan mini isletim sistemi.\n")) < 0 ||
+                      "STM32F407 + FPGA metin GPU'su uzerinde calisan mini isletim sistemi.\n"
+                      "Komutlar icin help yaz.\n")) < 0 ||
         (r = put_file(home, "readme.txt",
                       "Bu dosya TermFS'te duruyor: RAM'deki 48 KB'lik disk goruntusunde.\n"
-                      "Dene: cat readme.txt, echo merhaba > a.txt, ls, rm a.txt\n"
+                      "Dene: cat readme.txt, echo merhaba > a.txt, ls -l, rm a.txt\n"
                       "Degisiklikler 30 sn sonra (ya da sync komutuyla) flash'a kaydedilir.\n")) < 0) {
         return r;
     }

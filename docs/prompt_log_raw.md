@@ -475,3 +475,9 @@ kapattım
 son kayıt: sıra 6, flash sektor 11. durum: kayıtla aynı siyah resete basyım cat /home/a.txt düzgün çalıştı
 ~~~~
 
+## #075 — 2026-12-02 14:40:29 (oturum 0d869941)
+
+~~~~text
+aşama 11 planla uygula
+~~~~
+

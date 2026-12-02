@@ -284,7 +284,7 @@ def main():
     if not os.path.exists(args.elf):
         sys.exit(f"HATA: {args.elf} yok; once stm32 klasorunde 'make'")
     syms = elf_symbols(args.elf, {"kbd_inject", "tty_stat_keys", "tty_stat_out",
-                                  "demo_lines", "demo_last", "demo_last_len", "demo_cmds_done"})
+                                  "sh_lines", "sh_last", "sh_last_len", "sh_cmds_done"})
     if "kbd_inject" not in syms:
         sys.exit("HATA: ELF'te kbd_inject simgesi yok")
 
@@ -306,15 +306,15 @@ def main():
                     keys, = ocd.read32(syms["tty_stat_keys"])
                     out, = ocd.read32(syms["tty_stat_out"])
                     print(f"konsol: {keys} tus okundu, {out} bayt yazildi")
-                if "demo_lines" in syms:
-                    lines, = ocd.read32(syms["demo_lines"])
-                    length, = ocd.read32(syms["demo_last_len"])
-                    last = bytes(ocd.read8(syms["demo_last"], 16)).split(b"\0")[0]
-                    print(f"demo: {lines} satir okudu; son satir ({length} karakter): "
+                if "sh_lines" in syms:
+                    lines, = ocd.read32(syms["sh_lines"])
+                    length, = ocd.read32(syms["sh_last_len"])
+                    last = bytes(ocd.read8(syms["sh_last"], 16)).split(b"\0")[0]
+                    print(f"shell: {lines} satir okudu; son satir ({length} karakter): "
                           f"{last.decode('ascii', 'replace')!r}")
-                if "demo_cmds_done" in syms:
-                    done, = ocd.read32(syms["demo_cmds_done"])
-                    print(f"demo: {done} komut tamamlandi")
+                if "sh_cmds_done" in syms:
+                    done, = ocd.read32(syms["sh_cmds_done"])
+                    print(f"shell: {done} komut tamamlandi")
         else:
             interactive(inj)
     finally:

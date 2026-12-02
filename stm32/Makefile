@@ -88,11 +88,18 @@ $(BUILD)/test_snapshot.exe: tests/test_snapshot.c src/fs/snapshot.c src/fs/termf
 	@mkdir -p $(BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) tests/test_snapshot.c src/fs/snapshot.c src/fs/termfs.c src/vfs/vfs.c -o $@
 
-test: $(BUILD)/test_tty.exe $(BUILD)/test_vfs.exe $(BUILD)/test_termfs.exe $(BUILD)/test_snapshot.exe
+SHELL_PORTABLE := src/apps/shell.c src/apps/lineedit.c src/lib/fmt.c src/vfs/vfs.c src/vfs/devfs.c src/fs/termfs.c $(TTY_PORTABLE)
+
+$(BUILD)/test_shell.exe: tests/test_shell.c $(SHELL_PORTABLE) $(wildcard include/*.h)
+	@mkdir -p $(BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) tests/test_shell.c $(SHELL_PORTABLE) -o $@
+
+test: $(BUILD)/test_tty.exe $(BUILD)/test_vfs.exe $(BUILD)/test_termfs.exe $(BUILD)/test_snapshot.exe $(BUILD)/test_shell.exe
 	$(BUILD)/test_tty.exe
 	$(BUILD)/test_vfs.exe
 	$(BUILD)/test_termfs.exe
 	$(BUILD)/test_snapshot.exe
+	$(BUILD)/test_shell.exe
 
 clean:
 	rm -rf $(BUILD)

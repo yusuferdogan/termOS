@@ -6,34 +6,32 @@
  * Gorevler:
  *   klavye  (drivers/kbd.S, cekirdek gorevi, yuksek oncelik) FPGA'dan ya da
  *           PC'den (tools/termkey.py) gelen tuslari karakter kuyruguna koyar
- *   init    (cekirdek gorevi) ktest'i calistirir, sonra uygulamayi baslatir ve biter
- *   demo    (apps/demo.c, AYRICALIKSIZ) sistem cagrilariyla konsolu kullanir
+ *   init    (cekirdek gorevi) ktest'i calistirir, sync ve shell gorevlerini baslatir, biter
+ *   sync    (fs/persist.c, cekirdek gorevi) degisen dosya sistemini flash'a kaydeder
+ *   shell   (apps/shell.c, AYRICALIKSIZ) /etc/rc'yi calistirir, sonra komut satiri
  *
  * LED'ler:  yesil = FPGA cevap verdi, kirmizi = vermedi
  *           turuncu = 8 MHz kristal baslamadi (16 MHz ic saat)
  *           dordu birden sabit = beklenmeyen istisna
- *
- * Bu dosya gecicidir; shell geldiginde demo'nun yerini /etc/rc ve shell alacak.
  */
 #include <stdint.h>
 #include "drivers.h"
 #include "fmt.h"
 #include "fs_dev.h"
 #include "kernel.h"
+#include "shell.h"
 #include "tty.h"
 
 #define CORE_HZ_FULL    168000000u
 #define KBD_STACK       1024
 #define INIT_STACK      2048
-#define DEMO_STACK      2048
+#define SHELL_STACK     2048
 #define SYNC_STACK      2048
 
 OS_STACK_DEFINE(kbd_stack,  KBD_STACK);
 OS_STACK_DEFINE(init_stack, INIT_STACK);
-OS_STACK_DEFINE(demo_stack, DEMO_STACK);
+OS_STACK_DEFINE(shell_stack, SHELL_STACK);
 OS_STACK_DEFINE(sync_stack, SYNC_STACK);
-
-void demo_task(void *arg);              /* apps/demo.c */
 
 static void init_task(void *arg)
 {
@@ -51,10 +49,10 @@ static void init_task(void *arg)
     } else {
         tty_puts("Flash'ta gecerli kayit yok: dosya sistemi yeni formatlandi.\n\n");
     }
-    ktest_task(0);                      /* shell gelene kadar oz-test her acilista calisir */
+    ktest_task(0);                      /* oz-test her acilista calisir (cekirdek ici; shell komutu degil) */
     (void)os_task_create(sync_task, 0, OS_PRIO_NORMAL, "sync", sync_stack, SYNC_STACK);
-    (void)os_task_create(demo_task, 0, OS_PRIO_NORMAL | OS_TASK_USER, "demo",
-                         demo_stack, DEMO_STACK);
+    (void)os_task_create(shell_task, 0, OS_PRIO_NORMAL | OS_TASK_USER, "shell",
+                         shell_stack, SHELL_STACK);
     /* fonksiyon doner: init gorevi biter */
 }
 

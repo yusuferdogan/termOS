@@ -94,5 +94,4 @@ karakter, `-E_FAULT` geçersiz işaretçi, `-E_INVAL` geçersiz argüman,
   **ayrıcalıklı** görev (`k_task_exit`) sıfırlamaz, açtığını kendisi kapatmalıdır.
 - VFS kilit kullanmaz: bir görevin tablosuna yalnızca o görev dokunur. Aynı
   aygıta iki görevin aynı anda yazması aygıtın kendi kilidine kalır (tty'de var).
-- Komutlar (`ls`, `cat`, `echo >`, `cd`, `pwd`) `apps/demo.c`'deki geçici
-  komut satırındadır; asıl shell Aşama 11'de.
+- Komutlar (`ls`, `cat`, `echo >`, `cd`, `pwd`, ...) shell'dedir (`docs/SHELL.md`).
