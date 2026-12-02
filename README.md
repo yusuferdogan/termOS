@@ -81,8 +81,6 @@ Adım adım gösterim: [`docs/DEMO.md`](docs/DEMO.md).
 
 - PS/2 yolu simülasyonda ve `ktest` ile sınandı ama **gerçek bir PS/2 klavyeyle
   denenmedi** (klavye bulunamadı); gösterimde tuşlar `termkey.py` ile gönderilir.
-- FPGA tasarımı konfigürasyon flash'ına yazıldı (`make flash`, CRC doğrulamalı); güç kesilip
-  açıldıktan sonra kendiliğinden yüklendiği **henüz monitörde doğrulanmadı**.
 - Yapılmayan opsiyonel işler: ivmeölçer (`accel`), `uart_rx`, MPU ile bellek koruması.
 - Grafik 160x120 ve kanal başına 1 bit (8 renk): kenarlar basamaklıdır, dönerken 4
   piksellik adımlarla kayar.

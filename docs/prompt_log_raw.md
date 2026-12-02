@@ -565,3 +565,9 @@ a ve b yi denedim tam olarak dediğin gibi oldu. termkey i de kapattım
 fpga yüklemesini kalıcı yap kabloyu mu taktım
 ~~~~
 
+## #090 — 2026-12-02 21:14:20 (oturum 0d869941)
+
+~~~~text
+gücü kesip açtım, termos ekranı geldi reset e de bastım dedıklerın oldu
+~~~~
+

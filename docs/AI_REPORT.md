@@ -11,7 +11,7 @@ neyin işe yaradığını ve nerede yanıldığını özetler. Kaynakları: `doc
 |---|---|
 | Araç | Claude Code (komut satırı ajanı); hazırlık aşamasında sohbet arayüzü |
 | Süre | 2026-11-17 – 2026-12-02 |
-| Kullanıcı prompt'u | 89 (ham kayıt) |
+| Kullanıcı prompt'u | 90 (ham kayıt) |
 | Açıklamalı kayıt | 25 ([000]–[024]) |
 | Sonuç | 16 aşamanın (0–15) hepsi tamamlandı; Aşama 6'nın gerçek klavyeli denemesi eksik |
 | Kod | ~2 200 satır Verilog, ~4 100 satır assembly, ~7 200 satır C; ayrıca ~8 400 satır test |
