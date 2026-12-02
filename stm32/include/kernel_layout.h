@@ -169,26 +169,26 @@
 #define OS_TASK_USER        (1 << OS_TASK_USER_BIT)
 
 /* Sistem cagrisi numaralari (CLAUDE.md 2.3.1; degisirse orada da guncelle) */
-#define SYS_EXIT            0
-#define SYS_SLEEP           1
-#define SYS_YIELD           2
-#define SYS_GETPID          3
-#define SYS_OPEN            4
-#define SYS_CLOSE           5
-#define SYS_READ            6
-#define SYS_WRITE           7
-#define SYS_LSEEK           8
-#define SYS_MKDIR           9
-#define SYS_UNLINK          10
-#define SYS_RENAME          11
-#define SYS_STAT            12
-#define SYS_READDIR         13
-#define SYS_CHDIR           14
-#define SYS_GETCWD          15
-#define SYS_SYNC            16
-#define SYS_TTY_MODE        17
-#define SYS_UPTIME_MS       18
-#define SYS_COUNT           19
+#define SYSNO_EXIT            0
+#define SYSNO_SLEEP           1
+#define SYSNO_YIELD           2
+#define SYSNO_GETPID          3
+#define SYSNO_OPEN            4
+#define SYSNO_CLOSE           5
+#define SYSNO_READ            6
+#define SYSNO_WRITE           7
+#define SYSNO_LSEEK           8
+#define SYSNO_MKDIR           9
+#define SYSNO_UNLINK          10
+#define SYSNO_RENAME          11
+#define SYSNO_STAT            12
+#define SYSNO_READDIR         13
+#define SYSNO_CHDIR           14
+#define SYSNO_GETCWD          15
+#define SYSNO_SYNC            16
+#define SYSNO_TTY_MODE        17
+#define SYSNO_UPTIME_MS       18
+#define SYSNO_COUNT           19
 
 /* Hata kodlari: sistem cagrilari basarisizlikta bunlarin EKSILISINI dondurur
  * (sayilar Linux'takilerle ayni). */

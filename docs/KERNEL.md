@@ -10,6 +10,7 @@ zamanlayıcının kurallarını anlatır.
 | `sched.S` | `SysTick_Handler`, `k_sched_pick`, `PendSV_Handler` |
 | `time.S` | `os_sleep`, `os_yield`, `os_uptime_ms` |
 | `sync.S` | mutex, sayan semafor, mesaj kuyruğu |
+| `svc.S` | sistem çağrısı girişi (`SVC_Handler`, `k_svc_enter`), çağrı tablosu, işaretçi denetimi |
 | `ktest_regs.S` | bağlam değişimi öz-testi (yazmaç bütünlüğü) |
 
 C prototipleri `include/kernel.h`, iki dilin paylaştığı sabitler ve yapı
@@ -68,9 +69,10 @@ elle koyar.
  │ (S16 … S31)   │    yalnızca görev FPU kullandıysa (64 bayt), PendSV yazar
  ├───────────────┤
  │ EXC_RETURN    │ ┐
- │ R11           │ │  YAZILIM ÇERÇEVESİ (36 bayt)
+ │ R11           │ │  YAZILIM ÇERÇEVESİ (40 bayt)
  │ …             │ │  PendSV_Handler yazar ve geri yükler.
- │ R4            │ ┘
+ │ R4            │ │
+ │ CONTROL       │ ┘  bit 0 = 1: görev ayrıcalıksız (Aşama 7, bölüm 7)
  └───────────────┘ ← TCB.sp
  düşük adres
 ```
@@ -97,7 +99,8 @@ PendSV_Handler:
     tst     lr, #0x10            @ EXC_RETURN bit 4 = 0 ise görev FPU kullanmış
     it      eq
     vstmdbeq r0!, {s16-s31}      @ o zaman FPU'nun işlemcinin saklamadığı yarısını yaz
-    stmdb   r0!, {r4-r11, lr}    @ R4-R11 ve EXC_RETURN'ü yaz; r0 aşağı iner
+    mrs     r3, control          @ bit 0: bu görev ayrıcalıksız mı
+    stmdb   r0!, {r3-r11, lr}    @ CONTROL, R4-R11 ve EXC_RETURN'ü yaz; r0 aşağı iner
 
     ldr     r1, =k_current
     ldr     r2, [r1]             @ r2 = çalışan görevin TCB'si
@@ -111,7 +114,9 @@ PendSV_Handler:
     str     r0, [r1]             @ artık "çalışan görev" o
 
     ldr     r0, [r0, #TCB_SP]    @ r0 = yeni görevin kayıtlı yığın tepesi
-    ldmia   r0!, {r4-r11, lr}    @ onun R4-R11'i ve onun EXC_RETURN'ü
+    ldmia   r0!, {r3-r11, lr}    @ onun CONTROL'ü, R4-R11'i ve EXC_RETURN'ü
+    (CONTROL'ün yalnızca bit 0'ı r3'ten alınıp yazılır: dönüşte thread modu
+     bu görevin ayrıcalığıyla çalışır)
     tst     lr, #0x10
     it      eq
     vldmiaeq r0!, {s16-s31}      @ o FPU kullanıyorduysa S16-S31'i de
@@ -141,7 +146,7 @@ kesme çalışmıyorken girer. Görev değiştirmek isteyen her yer (SysTick,
 Yeni oluşturulan bir görev hiç çalışmamıştır, yığınında kayıt yoktur.
 `os_task_create` yığına **sahte bir kayıt** yazar: PC = giriş fonksiyonu,
 R0 = argüman, LR = `k_task_exit` (fonksiyon dönerse görev buraya düşer ve
-yuvası boşalır), xPSR = yalnızca Thumb biti, EXC_RETURN = 0xFFFFFFFD (thread
+yuvası boşalır; kullanıcı görevinde `sys_exit`), CONTROL = ayrıcalık biti, xPSR = yalnızca Thumb biti, EXC_RETURN = 0xFFFFFFFD (thread
 modu, PSP, FPU yok). PendSV bu kaydı ilk kez "geri yüklediğinde" görev giriş
 fonksiyonunun başından başlar; PendSV açısından yeni görevle daha önce çalışmış
 görev arasında fark yoktur.
@@ -159,7 +164,8 @@ os_start:
     bl      k_sched_pick         @ en öncelikli hazır görev
     ...
     ldr     r0, [r0, #TCB_SP]
-    adds    r0, r0, #36          @ yazılım çerçevesini atla (R4-R11 zaten 0)
+    ldr     r6, [r0, #0]         @ ilk görevin ayrıcalık biti (çerçevedeki CONTROL)
+    adds    r0, r0, #40          @ yazılım çerçevesini atla (R4-R11 zaten 0)
     msr     psp, r0              @ PSP = donanım çerçevesi
     movs    r0, #2
     msr     control, r0          @ thread modu artık PSP kullanır
@@ -168,7 +174,10 @@ os_start:
     pop     {r0-r3, r12, lr}     @ donanım çerçevesini elle aç: R0 = argüman
     pop     {r4, r5}             @ r4 = PC (giriş), r5 = xPSR
     orr     r4, r4, #1           @ Thumb biti
+    orr     r6, r6, #2
     cpsie   i
+    msr     control, r6          @ en son: ilk görev kullanıcı göreviyse ayrıcalığı bırak
+    isb
     bx      r4                   @ ilk görev başladı
 ```
 
@@ -250,15 +259,67 @@ Sonuçlar ekrana yazılır ve `ktest_result[]` dizisinde durur.
 | mesaj kuyruğu | sıra korunuyor; dolu ve boş durumlar; iki yönde bekletme; zaman aşımı |
 | bağlam | iki görev R4–R11 ve S16–S31'e farklı desenler koyup 20.000'er kez yer değiştiriyor; hiçbir yazmaç bozulmuyor |
 | zaman dilimi | hiç uyumayan iki eşit öncelikli görev işlemciyi yaklaşık eşit paylaşıyor |
+| klavye çevirisi | scancode dizisi → karakter (Shift, Ctrl, Caps Lock, oklar) |
+| PC'den tuş kutusu | `kbd_inject` kutusu yoklanıyor, sayaç sarması, bozuk sayaç |
+| sistem çağrısı | `svc` ile getpid/uptime/sleep/yield; geçersiz numara `-E_NOSYS`; çağırandaki ayrıcalık korunuyor; işaretçi denetimi sınırları |
+| ayrıcalıksız görev | CONTROL bit 0 = 1; kendini yükseltemiyor; `svc`'den ve uykudan sonra yine ayrıcalıksız; `cpsid i` etkisiz; fonksiyon dönünce `sys_exit` |
+| konsol (tty) | `sys_write`/`sys_read` argüman denetimleri; kutuya konan tuşlar satır disiplininden geçip `sys_read`'den çıkıyor; ham kip |
 
 Testlerin gerçekten hata yakaladığı, çekirdeğe kasıtlı hata konarak denendi
 (ayrıntı: `docs/PROMPT_LOG.md` [011]).
 
-## 7. Bu aşamada olmayanlar
+## 7. Ayrıcalık ve sistem çağrıları (Aşama 7)
 
-- **Ayrıcalık ayrımı ve sistem çağrıları (SVC):** görevler şimdilik ayrıcalıklı
-  çalışır ve çekirdek fonksiyonlarını doğrudan çağırır. Aşama 7'de aynı
-  fonksiyonlar SVC'nin arkasına alınacak.
+İki tür görev vardır. **Çekirdek görevleri** (klavye, init, boşta) ayrıcalıklı
+çalışır ve çekirdek fonksiyonlarını doğrudan çağırır. **Kullanıcı görevleri**
+(`os_task_create`'e `prio | OS_TASK_USER` verilir) ayrıcalıksız çalışır:
+kesmeleri kapatamaz, sistem yazmaçlarına yazamaz, çekirdeğe yalnızca `svc` ile
+girer. Ayrıcalık, CONTROL yazmacının bit 0'ıdır ve görev başınadır (PendSV saklar).
+
+```
+ görev (ayrıcalıksız)       sys_write:  svc #7 ; bx lr          (lib/syscall.S)
+      │  işlemci R0-R3, R12, LR, PC, xPSR'yi görevin yığınına yazar
+      ▼
+ SVC_Handler (kesme modu)   numarayı okur: kayıtlı PC'nin 2 bayt gerisindeki
+      │                     komutun alt baytı. Geçersizse R0 = -E_NOSYS, dön.
+      │                     Geçerliyse: görevi ayrıcalıklı yapar,
+      │                     kayıtlı R12 = dönüş adresi | eski ayrıcalık biti,
+      │                     kayıtlı PC  = k_svc_enter
+      ▼
+ k_svc_enter (thread modu, ayrıcalıklı, görevin KENDİ yığınında)
+      │                     tablo[numara]'yı çağırır (R0-R3 = argümanlar),
+      │                     sonuç R0'da; ayrıcalığı eski haline getirir
+      ▼
+ görev (ayrıcalıksız)       svc'den sonraki komut: bx lr
+```
+
+**Neden iş `SVC_Handler`'ın içinde yapılmıyor ("sıçrama tahtası"):** `sys_read`
+tuş beklerken görevi uyutmak zorundadır. Çekirdeğin uyutma yolu PendSV'dir ve
+PendSV en düşük öncelikli istisna olduğu için başka bir istisna işleyicisinin
+içindeyken giremez. Çağrı thread modunda çalışınca `os_sleep`, semafor ve kuyruk
+kodu hiç değişmeden kullanılır; uyuyan görev "çekirdek fonksiyonunun içinde,
+ayrıcalıklı" olarak dondurulur, o sırada başka bir görev ayrıcalıksız çalışabilir.
+
+**R12 neden kullanılıyor:** AAPCS'e göre R12 fonksiyon çağrıları arasında
+korunmaz; sarmalayıcı (`sys_write`) bir fonksiyon olduğu için R12 boştur.
+Dönüş adresinin bit 0'ı yığında hep 0 olduğundan eski ayrıcalık biti oraya
+sığar. Böylece ayrıcalıklı bir görev de (ör. ktest) `svc` kullanabilir ve
+dönüşte ayrıcalıklı kalır.
+
+**İşaretçi denetimi:** `k_user_range_ok(adres, boy, yazılacak mı)` tamponun RAM
+ya da CCM'nin (yalnızca okunacaksa flash'ın da) tamamen içinde olduğuna bakar;
+değilse çağrı `-E_FAULT` döner.
+
+**Sınır:** MPU kullanılmıyor. Ayrıcalıksız görev çekirdeğin RAM'ini ve çevre
+birimlerini yine de okuyup yazabilir, `k_svc_enter`'a doğrudan atlayabilir (bu
+ona ayrıcalık kazandırmaz). Korunan şey kesme maskeleri ve sistem yazmaçlarıdır.
+Ayrıcalıksız görev bir hataya düşerse (ör. sistem yazmacına yazarsa) şimdilik
+dört LED yanar ve sistem durur.
+
+Çağrı tablosu ve numaralar: `CLAUDE.md` bölüm 2.3.1, `kernel_layout.h` (`SYSNO_*`).
+
+## 8. Bu aşamada olmayanlar
+
 - **Sabit bloklu bellek ayırıcı (`kmem_alloc`):** ilk kullanıcısı VFS olduğu
   için Aşama 8'e bırakıldı.
 - **Panik ekranı:** beklenmeyen istisnada şimdilik dört LED birden yanar

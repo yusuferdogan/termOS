@@ -7,7 +7,7 @@ Yol:  bu terminal -> OpenOCD -> ST-LINK (USB) -> STM32 RAM'indeki kbd_inject kut
 Kullanim (USB kablosu Discovery kartta takili olmali):
     python tools/termkey.py                  etkilesimli: bastigin her tus karta gider
     python tools/termkey.py --send "ls\\n"    verilen metni gonderir ve cikar
-    python tools/termkey.py --status         kutunun ve yazi gorevinin sayaclarini yazar
+    python tools/termkey.py --status         kutunun ve konsolun sayaclarini yazar
 
 Etkilesimli kipten cikis: Ctrl+] . (Ctrl+C karta 0x03 olarak gonderilir.)
 
@@ -243,7 +243,8 @@ def main():
 
     if not os.path.exists(args.elf):
         sys.exit(f"HATA: {args.elf} yok; once stm32 klasorunde 'make'")
-    syms = elf_symbols(args.elf, {"kbd_inject", "echo_count", "echo_last"})
+    syms = elf_symbols(args.elf, {"kbd_inject", "tty_stat_keys", "tty_stat_out",
+                                  "demo_lines", "demo_last", "demo_last_len"})
     if "kbd_inject" not in syms:
         sys.exit("HATA: ELF'te kbd_inject simgesi yok")
 
@@ -259,13 +260,17 @@ def main():
         if args.status or args.send is not None:
             wr, rd = ocd.read32(syms["kbd_inject"], 2)
             print(f"kutu: wr={wr} rd={rd}")
-            if "echo_count" in syms:
-                time.sleep(0.2)
-                count, = ocd.read32(syms["echo_count"])
-                last = ocd.read8(syms["echo_last"], 8)
-                order = [last[(count + i) & 7] for i in range(8)]
-                print(f"yazi gorevi: {count} karakter aldi; son 8 (eskiden yeniye): "
-                      + " ".join(f"{b:02X}" for b in order))
+            time.sleep(0.2)
+            if "tty_stat_keys" in syms:
+                keys, = ocd.read32(syms["tty_stat_keys"])
+                out, = ocd.read32(syms["tty_stat_out"])
+                print(f"konsol: {keys} tus okundu, {out} bayt yazildi")
+            if "demo_lines" in syms:
+                lines, = ocd.read32(syms["demo_lines"])
+                length, = ocd.read32(syms["demo_last_len"])
+                last = bytes(ocd.read8(syms["demo_last"], 16)).split(b"\0")[0]
+                print(f"demo: {lines} satir okudu; son satir ({length} karakter): "
+                      f"{last.decode('ascii', 'replace')!r}")
         else:
             interactive(inj)
     finally:

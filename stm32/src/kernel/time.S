@@ -1,8 +1,8 @@
 /*
  * time.S — os_sleep, os_yield, os_uptime_ms
  *
- * Bu asamada gorevler ayricalikli calisir ve bu fonksiyonlari dogrudan
- * cagirir; Asama 7'de SVC sistem cagrilarinin arkasina alinacaklar.
+ * Cekirdek gorevleri bu fonksiyonlari dogrudan cagirir; kullanici gorevleri
+ * ayni fonksiyonlara svc ile (kernel/svc.S tablosu) ulasir.
  */
 
 #include "stm32f407_regs.inc"

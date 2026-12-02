@@ -100,14 +100,13 @@ typedef struct {
 void ktest_regs_worker(void *arg);      /* arg: ktest_regs_arg_t * */
 
 /* ---- apps/ktest.c ---- */
-#define KTEST_COUNT     10
+#define KTEST_COUNT     11
 #define KTEST_NOT_RUN   0
 #define KTEST_PASS      1
 #define KTEST_FAIL      2
 extern volatile uint8_t  ktest_result[KTEST_COUNT];
 extern volatile uint32_t ktest_fail_line[KTEST_COUNT];
 extern volatile uint32_t ktest_done;    /* butun testler bitince 1 */
-extern volatile uint32_t busy_count[2]; /* mesgul gorevlerin sayaclari */
 void ktest_task(void *arg);
 
 #endif /* KERNEL_H */

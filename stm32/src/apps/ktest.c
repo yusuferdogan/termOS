@@ -1,8 +1,8 @@
 /*
- * ktest.c — cekirdek oz-testi (Asama 5 surumu)
+ * ktest.c — cekirdek oz-testi
  *
  * Cekirdek assembly ile yazildigi icin PC'de sinanamaz; bu testler kartta,
- * gercek zamanlayiciyla calisir. Her test PASS / FAIL olarak ekrana yazilir;
+ * gercek zamanlayiciyla calisir. Her test PASS / FAIL olarak konsola yazilir;
  * sonuclar ayrica ktest_result[] dizisinde durur (hata ayiklayiciyla okunabilir).
  * FAIL durumunda ktest_fail_line[], tutmayan kontrolun bu dosyadaki satir
  * numarasini verir (klavye testinde: 10000 + tutmayan adimin sirasi).
@@ -11,18 +11,17 @@
  * (bir uygulama gibi) cagirir. Yazmac butunlugu testi assembly gerektirdigi
  * icin kernel/ktest_regs.S'dedir.
  *
- * Simdilik acilista bir gorev olarak bir kez calisir; shell geldiginde
- * (Asama 11) "ktest" komutu olacak.
+ * Simdilik acilista init gorevinin icinden bir kez calisir (main.c); shell
+ * geldiginde (Asama 11) "ktest" komutu olacak. Bu kod AYRICALIKLI calisir.
  */
 #include <stdint.h>
 #include "drivers.h"
 #include "fmt.h"
 #include "kernel.h"
 #include "syscall.h"
+#include "tty.h"
 
-#define KT_X            44      /* sonuclarin yazildigi sutun */
-#define KT_ROW          4       /* ilk sonuc satiri */
-#define KT_NAME_WIDTH   20
+#define KT_NAME_WIDTH   22
 #define HELPER_STACK    1024
 #define QUEUE_CAP_TEST  4
 #define REGS_LOOPS      20000u
@@ -30,15 +29,13 @@
 #define SLICE_START_MS  10u     /* yaris gorevleri bu kadar sonra baslar */
 #define SLICE_RACE_MS   100u    /* ve bu kadar sure yarisir */
 
-#define ATTR_NAME   GPU_ATTR(COL_WHITE, COL_BLACK)
-#define ATTR_PASS   GPU_ATTR(COL_GREEN, COL_BLACK)
-#define ATTR_FAIL   GPU_ATTR(COL_WHITE, COL_RED)
-#define ATTR_RUN    GPU_ATTR(COL_YELLOW, COL_BLACK)
+#define ESC         "\x1b"
+#define TXT_PASS    ESC "[32mPASS" ESC "[0m\n"
+#define TXT_FAIL    ESC "[41;37mFAIL" ESC "[0m satir "
 
 volatile uint8_t  ktest_result[KTEST_COUNT];
 volatile uint32_t ktest_fail_line[KTEST_COUNT];
 volatile uint32_t ktest_done;
-volatile uint32_t busy_count[2];
 
 OS_STACK_DEFINE(helper_stack_a, HELPER_STACK);
 OS_STACK_DEFINE(helper_stack_b, HELPER_STACK);
@@ -74,7 +71,7 @@ static int svc_bad_number(void)
     __asm__ volatile ("svc #200" : "+r" (r0) : : "r1", "r2", "r3", "r12", "memory");
     return r0;
 }
-_Static_assert(BAD_SYSCALL_NO == 200 && BAD_SYSCALL_NO >= SYS_COUNT, "svc_bad_number");
+_Static_assert(BAD_SYSCALL_NO == 200 && BAD_SYSCALL_NO >= SYSNO_COUNT, "svc_bad_number");
 
 /* Kosul tutmazsa satiri kaydedip testten 0 (FAIL) ile cikar. */
 #define CHECK(cond) \
@@ -156,15 +153,6 @@ static void h_user(void *arg)
     (void)sys_sleep(5);                 /* kesmeler gercekten kapansaydi sistem burada dururdu */
     t_flag = 3;
     /* fonksiyon doner: LR'deki sys_exit'e gidilir */
-}
-
-static void busy_task(void *arg)
-{
-    uint32_t i = (uint32_t)arg;
-
-    for (;;) {
-        busy_count[i]++;                /* hic uyumaz: zaman dilimiyle bolunmeli */
-    }
 }
 
 /* ---- testler: 1 = PASS, 0 = FAIL ---- */
@@ -329,12 +317,7 @@ static int test_slice(void)
     b = t_race_count[1];
     CHECK(a > 0 && b > 0);                      /* ikisi de calisti */
     CHECK(a < 2 * b && b < 2 * a);              /* yaklasik esit pay */
-
-    /* Demo icin: hic uyumayan iki dusuk oncelikli gorev birak (ekranda sayaclari gorunur). */
-    busy_count[0] = 0;
-    busy_count[1] = 0;
-    CHECK(spawn(busy_task, (void *)0, OS_PRIO_LOW, "mesgul-a", 0) >= 0);
-    CHECK(spawn(busy_task, (void *)1, OS_PRIO_LOW, "mesgul-b", 1) >= 0);
+    os_sleep(5);                                /* iki gorevin cikisini bekle */
     return 1;
 }
 
@@ -483,6 +466,54 @@ static int test_user(void)
     return 1;
 }
 
+/* PC'nin (termkey.py) yaptigi gibi hata ayiklama kutusuna tus koyar. */
+static void inject_keys(const uint8_t *keys, uint32_t n)
+{
+    uint32_t wr = kbd_inject.wr;
+
+    for (uint32_t i = 0; i < n; i++) {
+        kbd_inject.buf[(wr + i) & (KBD_INJ_LEN - 1)] = keys[i];
+    }
+    kbd_inject.wr = wr + n;
+}
+
+/* 10: konsol sistem cagrilari. Yazma: arguman denetimleri ve gercek bir satir.
+ * Okuma: kutuya konan tuslar klavye gorevi -> kuyruk -> satir disiplini yolundan
+ * gecip sys_read'den cikmali (yankisi ekranda gorunur). Sonra ham kip. */
+static int test_tty(void)
+{
+    static const char    msg[] = "  (sys_write ile yazildi) ";
+    static const uint8_t line_keys[] = { 'a', 'b', 'x', KEY_BACKSPACE, 'c', KEY_ENTER };
+    static const uint8_t raw_keys[] = { KEY_UP, 'q' };
+    char buf[16];
+
+    CHECK(sys_write(1, msg, 0) == 0);
+    CHECK(sys_write(3, msg, 1) == -E_BADF);
+    CHECK(sys_write(-1, msg, 1) == -E_BADF);
+    CHECK(sys_write(1, (const void *)0x40000000u, 4) == -E_FAULT);
+    CHECK(sys_write(1, (const void *)(MEM_RAM_BASE + MEM_RAM_SIZE - 2), 4) == -E_FAULT);
+    CHECK(sys_write(1, msg, sizeof msg - 1) == (int)(sizeof msg - 1));
+    CHECK(sys_write(2, msg, 0) == 0);
+
+    CHECK(sys_read(3, buf, 1) == -E_BADF);
+    CHECK(sys_read(0, buf, 0) == 0);
+    CHECK(sys_read(0, (void *)MEM_FLASH_BASE, 4) == -E_FAULT);     /* flash'a okunamaz */
+    CHECK(sys_tty_mode(9) == -E_INVAL);
+
+    CHECK(sys_tty_mode(TTY_MODE_CANON) == 0);
+    inject_keys(line_keys, sizeof line_keys);
+    CHECK(sys_read(0, buf, sizeof buf) == 4);                       /* "abc\n": x silindi */
+    CHECK(buf[0] == 'a' && buf[1] == 'b' && buf[2] == 'c' && buf[3] == '\n');
+
+    CHECK(sys_tty_mode(TTY_MODE_RAW) == 0);
+    inject_keys(raw_keys, sizeof raw_keys);
+    CHECK(sys_read(0, buf, sizeof buf) == 1 && (uint8_t)buf[0] == KEY_UP);     /* tek tus, aninda */
+    CHECK(sys_read(0, buf, sizeof buf) == 1 && buf[0] == 'q');
+    CHECK(sys_tty_mode(TTY_MODE_CANON) == 0);
+    CHECK((read_control() & CONTROL_NPRIV) == 0);
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -497,7 +528,27 @@ static const struct {
     { "PC'den tus kutusu",  test_inject },
     { "sistem cagrisi",     test_syscall },
     { "ayricaliksiz gorev", test_user  },
+    { "konsol (tty)",       test_tty   },
 };
+
+/* Adi yazar ve KT_NAME_WIDTH sutuna kadar noktayla doldurur. */
+static void print_name(const char *name)
+{
+    char     field[KT_NAME_WIDTH + 3];
+    uint32_t i = 0;
+
+    field[i++] = ' ';
+    field[i++] = ' ';
+    while (*name != '\0' && i < KT_NAME_WIDTH) {
+        field[i++] = *name++;
+    }
+    field[i++] = ' ';
+    while (i < KT_NAME_WIDTH + 2) {
+        field[i++] = '.';
+    }
+    field[i++] = ' ';
+    (void)tty_write(field, i);
+}
 
 void ktest_task(void *arg)
 {
@@ -505,34 +556,31 @@ void ktest_task(void *arg)
     uint32_t passed = 0;
 
     (void)arg;
+    tty_puts("ktest (cekirdek oz-testi):\n");
     for (uint32_t i = 0; i < KTEST_COUNT; i++) {
-        uint8_t row = (uint8_t)(KT_ROW + i);
-
-        gpu_puts(KT_X, row, ATTR_NAME, tests[i].name);
-        gpu_puts(KT_X + KT_NAME_WIDTH, row, ATTR_RUN, "...");
+        print_name(tests[i].name);
         fail_line = 0;
         if (tests[i].fn()) {
             ktest_result[i] = KTEST_PASS;
             passed++;
-            gpu_puts(KT_X + KT_NAME_WIDTH, row, ATTR_PASS, "PASS");
+            tty_puts(TXT_PASS);
         } else {
             ktest_result[i] = KTEST_FAIL;
             ktest_fail_line[i] = fail_line;
-            gpu_puts(KT_X + KT_NAME_WIDTH, row, ATTR_FAIL, "FAIL");
-            gpu_puts(KT_X + KT_NAME_WIDTH + 5, row, ATTR_NAME, "satir");
+            tty_puts(TXT_FAIL);
             (void)fmt_u32(fail_line, num);
-            gpu_puts(KT_X + KT_NAME_WIDTH + 11, row, ATTR_NAME, num);
+            tty_puts(num);
+            tty_puts("\n");
         }
     }
 
-    gpu_puts(KT_X, KT_ROW + KTEST_COUNT + 1,
-             passed == KTEST_COUNT ? ATTR_PASS : ATTR_FAIL, "Sonuc:   /   PASS");
+    tty_puts(passed == KTEST_COUNT ? ESC "[32m" : ESC "[41;37m");
+    tty_puts("Sonuc: ");
     (void)fmt_u32(passed, num);
-    gpu_puts(KT_X + 7, KT_ROW + KTEST_COUNT + 1,
-             passed == KTEST_COUNT ? ATTR_PASS : ATTR_FAIL, num);
+    tty_puts(num);
+    tty_puts(" / ");
     (void)fmt_u32(KTEST_COUNT, num);
-    gpu_puts(KT_X + 11, KT_ROW + KTEST_COUNT + 1,
-             passed == KTEST_COUNT ? ATTR_PASS : ATTR_FAIL, num);
+    tty_puts(num);
+    tty_puts(" PASS" ESC "[0m\n");
     ktest_done = 1;
-    /* fonksiyon doner: gorev biter, yuvasi bosalir */
 }

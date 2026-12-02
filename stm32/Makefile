@@ -3,6 +3,7 @@
 #   make          derle (build/termos.elf, .bin, .map, .lst)
 #   make flash    kart ustu ST-LINK ile yukle (OpenOCD) ve calistir
 #   make size     bolum boyutlari
+#   make test     donanimdan bagimsiz C modullerini PC'de derleyip sinar (tests/)
 #   make clean    build/ klasorunu sil
 #
 # MSYS2 UCRT64 kabugunda calistirilir (bkz. docs/TOOLCHAIN.md).
@@ -37,7 +38,7 @@ LDFLAGS  := $(CPU) -nostdlib -nostartfiles -T termos.ld \
             -Wl,--gc-sections -Wl,-Map=$(TARGET).map -Wl,--fatal-warnings -Wl,--no-warn-rwx-segments
 LDLIBS   := -lgcc
 
-.PHONY: all flash size clean
+.PHONY: all flash size clean test
 
 all: $(TARGET).elf $(TARGET).bin $(TARGET).lst size
 
@@ -65,6 +66,18 @@ size: $(TARGET).elf
 flash: $(TARGET).elf
 	$(OPENOCD) -f board/stm32f4discovery.cfg \
 	    -c "program $(TARGET).elf verify reset exit"
+
+# PC'de birim testleri: kartin derleyicisi degil, bu bilgisayarin gcc'si kullanilir.
+HOST_CC     := gcc
+HOST_CFLAGS := -std=c11 -O1 -g -Wall -Wextra -Werror -Iinclude
+TTY_PORTABLE := src/tty/ansi.c src/tty/console.c src/tty/ldisc.c
+
+$(BUILD)/test_tty.exe: tests/test_tty.c $(TTY_PORTABLE) $(wildcard include/*.h)
+	@mkdir -p $(BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) tests/test_tty.c $(TTY_PORTABLE) -o $@
+
+test: $(BUILD)/test_tty.exe
+	$(BUILD)/test_tty.exe
 
 clean:
 	rm -rf $(BUILD)

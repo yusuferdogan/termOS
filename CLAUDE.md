@@ -131,11 +131,17 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
     zaman dilimi. `os_sleep(ms)`, `os_yield()`, mutex (iç içe kilit ve öncelik
     mirası yok), sayan semafor, 32 bitlik sözcüklerden oluşan mesaj kuyruğu.
     Boşta görevi `WFI` yapar. Ayrıntı ve bağlam değişimi diyagramı: `docs/KERNEL.md`.
-  - Aşama 5 kararları: görevler Aşama 7'ye kadar ayrıcalıklı çalışır ve çekirdek
-    fonksiyonlarını doğrudan çağırır; sabit bloklu ayırıcı (`kmem_alloc`) ilk
+  - Aşama 5 kararları: sabit bloklu ayırıcı (`kmem_alloc`) ilk
     kullanıcısı olan VFS ile birlikte Aşama 8'de yazılır; `ktest` shell gelene
     kadar açılışta otomatik çalışır (test mantığı C'de, yazmaç bütünlüğü testi
     assembly'de).
+  - Aşama 7 kararları: ayrıcalık görev başınadır (`os_task_create`'e
+    `prio | OS_TASK_USER`; CONTROL biti bağlamla birlikte saklanır). Çekirdek
+    görevleri (klavye, init, boşta, ktest) ayrıcalıklı kalır. `SVC_Handler` işi
+    kendisi yapmaz: görevi ayrıcalıklı thread moduna alıp `k_svc_enter`'a
+    yönlendirir ("sıçrama tahtası"), böylece engelleyen çağrılar mevcut
+    uyutma kodunu kullanır. Tampon alan çağrılarda basit adres aralığı denetimi
+    (`-E_FAULT`). MPU yok: bellek koruması sağlanmaz. Ayrıntı: `docs/KERNEL.md` bölüm 7.
   - FPU bağlamı: tembel yığınlama açık, EXC_RETURN'e göre FPU yazmaçlarını sakla.
   - Yığın taşması kontrolü (yığın sonunda kanarya değeri).
   - HardFault olursa ekrana "panik ekranı" (mavi arka plan, yazmaç dökümü).
@@ -173,7 +179,9 @@ Katmanlar (alttan üste):
 - Uygulamalar çekirdeğe yalnızca `svc #n` ile girer. SVC handler, numarayı yığına
   kaydedilmiş PC'nin 2 bayt gerisindeki komuttan okur; argümanlar R0–R3'te,
   dönüş değeri yığındaki R0'a yazılır.
-- Kullanıcı tarafı ince bir kütüphane: `lib/syscall.h` (`sys_open`, ...).
+- Kullanıcı tarafı ince bir kütüphane: `include/syscall.h` + `src/lib/syscall.S` (`sys_open`, ...).
+  Numaralar `kernel_layout.h`'de `SYSNO_*`; hata kodları negatif döner (`-E_NOSYS`, `-E_BADF`,
+  `-E_FAULT`, `-E_INVAL`). Henüz yazılmamış çağrılar `-E_NOSYS` döner.
 - Engelleyen çağrılar (ör. tuş bekleyen `read`) görevi BLOCKED durumuna alır.
 - Sistem çağrıları tablosu (numaralar sabit, değişirse burada güncelle):
 
@@ -201,6 +209,12 @@ Katmanlar (alttan üste):
   `ESC[0m`, `ESC[30–37m`, `ESC[40–47m` renkler, `ESC[?25l/h` imleç gizle/göster.
   `\n`, `\r`, `\b`, `\t` ve satır sonunda otomatik scroll desteklenir.
 - Uygulamalar GPU'yu **asla doğrudan** çağırmaz; sadece tty'ye yazar.
+- Yapı (Aşama 7): `tty/ansi.c` (ayrıştırıcı), `tty/console.c` (imleç, renk, satır sonu,
+  kaydırma; ek olarak `ESC[nA/B/C/D`, `ESC[2K`), `tty/ldisc.c` (satır disiplini; kanonik
+  kipte Ctrl+U satırı siler, Ctrl+C satırı atar, oklar yok sayılır; satır en fazla 127
+  karakter) donanımdan bağımsızdır ve `make test` ile PC'de sınanır; `tty/tty.c` bunları
+  GPU ve klavye sürücüsüne bağlar. Satır disiplini ayrı görevde değil, okuyan görevin
+  içinde çalışır. Aşama 8'e kadar fd 0/1/2 doğrudan tty'ye gider (VFS yok).
 
 #### 2.3.3 VFS
 - `struct vfs_ops { lookup, create, mkdir, unlink, rename, read, write,
@@ -471,4 +485,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **6** (kod yazıldı, simülasyon ve kartta ktest PASS; PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **7** (kod yazıldı, PC testleri PASS; kartta deneme bekliyor. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

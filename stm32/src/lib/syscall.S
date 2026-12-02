@@ -26,15 +26,15 @@
         .size   \name, . - \name
         .endm
 
-        SYSCALL sys_sleep,     SYS_SLEEP
-        SYSCALL sys_yield,     SYS_YIELD
-        SYSCALL sys_getpid,    SYS_GETPID
-        SYSCALL sys_open,      SYS_OPEN
-        SYSCALL sys_close,     SYS_CLOSE
-        SYSCALL sys_read,      SYS_READ
-        SYSCALL sys_write,     SYS_WRITE
-        SYSCALL sys_tty_mode,  SYS_TTY_MODE
-        SYSCALL sys_uptime_ms, SYS_UPTIME_MS
+        SYSCALL sys_sleep,     SYSNO_SLEEP
+        SYSCALL sys_yield,     SYSNO_YIELD
+        SYSCALL sys_getpid,    SYSNO_GETPID
+        SYSCALL sys_open,      SYSNO_OPEN
+        SYSCALL sys_close,     SYSNO_CLOSE
+        SYSCALL sys_read,      SYSNO_READ
+        SYSCALL sys_write,     SYSNO_WRITE
+        SYSCALL sys_tty_mode,  SYSNO_TTY_MODE
+        SYSCALL sys_uptime_ms, SYSNO_UPTIME_MS
 
 /* void sys_exit(void) — donmez. Kullanici gorevinin giris fonksiyonu donerse
  * de buraya gelinir (os_task_create LR'ye bu adresi koyar). */
@@ -43,6 +43,6 @@
         .type   sys_exit, %function
         .thumb_func
 sys_exit:
-        svc     #SYS_EXIT
+        svc     #SYSNO_EXIT
 1:      b       1b
         .size   sys_exit, . - sys_exit

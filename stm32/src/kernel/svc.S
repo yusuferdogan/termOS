@@ -63,7 +63,7 @@ SVC_Handler:
         mrs     r0, psp                 /* r0 = gorevin istisna cercevesi */
         ldr     r1, [r0, #HWF_PC]       /* svc'den sonraki komutun adresi */
         ldrb    r2, [r1, #-SVC_INSN_BYTES]      /* numara */
-        cmp     r2, #SYS_COUNT
+        cmp     r2, #SYSNO_COUNT
         bhs     1f
         mrs     r3, control
         and     r2, r3, #CONTROL_NPRIV
@@ -190,7 +190,7 @@ k_user_range_ok:
         .size   k_user_range_ok, . - k_user_range_ok
         .ltorg
 
-/* ---- cagri tablosu: indeks = SYS_* ---- */
+/* ---- cagri tablosu: indeks = SYSNO_* ---- */
         .section .rodata.k_syscall_table, "a", %progbits
         .balign 4
         .weak   k_sys_read              /* tty gelene kadar (Asama 7 adim 3) -E_NOSYS */
@@ -219,6 +219,6 @@ k_syscall_table:
         .word   k_sys_nosys             /* 16 sync      (Asama 10) */
         .word   k_sys_tty_mode          /* 17 tty_mode(mode)     tty/tty.c */
         .word   os_uptime_ms            /* 18 uptime_ms */
-        .if     (. - k_syscall_table) != (SYS_COUNT * 4)
-        .error  "k_syscall_table boyu SYS_COUNT ile uyusmuyor"
+        .if     (. - k_syscall_table) != (SYSNO_COUNT * 4)
+        .error  "k_syscall_table boyu SYSNO_COUNT ile uyusmuyor"
         .endif
