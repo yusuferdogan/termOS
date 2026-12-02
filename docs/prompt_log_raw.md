@@ -469,3 +469,9 @@ siyah resetten sonra /home/a.txt siliniyor
 kapattım
 ~~~~
 
+## #074 — 2026-12-02 14:39:58 (oturum 0d869941)
+
+~~~~text
+son kayıt: sıra 6, flash sektor 11. durum: kayıtla aynı siyah resete basyım cat /home/a.txt düzgün çalıştı
+~~~~
+
