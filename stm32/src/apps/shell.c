@@ -20,6 +20,8 @@
  * Yeni komut eklemek: bir cmd_* fonksiyonu yaz, commands[] tablosuna satir ekle.
  */
 #include "shell.h"
+#include "edit.h"
+#include "errtext.h"
 #include "fmt.h"
 #include "lineedit.h"
 #include "syscall.h"
@@ -157,30 +159,6 @@ static void out_reset(void)
 static void err_puts(const char *s)
 {
     (void)sys_write(2, s, str_len(s));
-}
-
-static const char *err_text(int err)
-{
-    switch (-err) {
-    case E_NOENT:       return "boyle bir dosya ya da klasor yok";
-    case E_NOTDIR:      return "klasor degil";
-    case E_ISDIR:       return "bu bir klasor";
-    case E_ROFS:        return "salt okunur dosya sistemi";
-    case E_INVAL:       return "gecersiz arguman";
-    case E_MFILE:       return "cok fazla acik dosya";
-    case E_NAMETOOLONG: return "ad cok uzun";
-    case E_NOMEM:       return "bellek kalmadi";
-    case E_ACCES:       return "bu dosyada yapilamaz";
-    case E_EXIST:       return "zaten var";
-    case E_NOTEMPTY:    return "klasor bos degil";
-    case E_NOSPC:       return "diskte yer kalmadi";
-    case E_FBIG:        return "dosya cok buyuk (en fazla 6144 bayt)";
-    case E_BUSY:        return "kullanimda";
-    case E_XDEV:        return "baska bir dosya sistemine tasinamaz";
-    case E_IO:          return "flash'a yazilamadi";
-    case E_NOSYS:       return "bu surumde yok";
-    default:            return "hata";
-    }
 }
 
 /* Kirmizi hata satiri: "[betik:satir: ]ne: ileti". Betik icindeyse yerini de yazar. */
@@ -617,6 +595,19 @@ static int cmd_clear(int argc, char **argv)
     return 0;
 }
 
+static int cmd_edit(int argc, char **argv)
+{
+    int r;
+
+    (void)argc;
+    if (!out_is_tty || script_depth > 0) {
+        fail_msg("edit", "yalnizca klavyeden, yonlendirme olmadan calisir");
+        return -E_INVAL;
+    }
+    r = edit_main(argv[1]);             /* kullanici cikana kadar donmez */
+    return r < 0 ? fail(argv[1], r) : 0;
+}
+
 /* Henuz yazilmamis komutlar: adlari tabloda durur ki "help" yol haritasini gostersin. */
 static int cmd_later(int argc, char **argv)
 {
@@ -719,7 +710,7 @@ static const command_t commands[] = {
     { "led",    "[renk on|off]",    "kart LED'lerini gosterir / degistirir",    cmd_led,   0, 2 },
     { "color",  "[renk]",           "yazi rengini secer (bos: liste)",          cmd_color, 0, 1 },
     { "clear",  "",                 "ekrani temizler (Ctrl+L de olur)",         cmd_clear, 0, 0 },
-    { "edit",   "dosya",            "metin editoru (Asama 12'de)",              cmd_later, 0, 7 },
+    { "edit",   "dosya",            "metin editoru (Ctrl+S kaydet, Ctrl+Q cik)", cmd_edit,  1, 1 },
     { "top",    "",                 "canli gorev listesi (Asama 13'te)",        cmd_later, 0, 7 },
     { "panic",  "",                 "panik ekranini dener (Asama 13'te)",       cmd_later, 0, 7 },
     { "reboot", "",                 "yeniden baslatir (Asama 13'te)",           cmd_later, 0, 7 },

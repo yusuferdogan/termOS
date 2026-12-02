@@ -55,14 +55,14 @@ klavyeden yazılmış gibi çalıştırır. Açılışta `/etc/rc` kendiliğinde
 | `mkdir yol...`, `rm yol...`, `touch yol...` | klasör oluştur / dosya ya da boş klasör sil / boş dosya oluştur |
 | `mv eski yeni` | taşı, yeniden adlandır (hedef varsa hata) |
 | `sh dosya` | betik çalıştırır |
+| `edit dosya` | tam ekran metin editörü (`docs/EDIT.md`) |
 | `sync` | dosya sistemini flash'a kaydeder |
 | `df`, `ps`, `free`, `uptime` | `/proc/fs`, `/proc/tasks`, `/proc/meminfo`, `/proc/uptime` dosyalarını basar |
 | `led [renk on\|off]` | kart LED'leri (`yesil`, `turuncu`, `kirmizi`, `mavi`); boşsa durumları |
 | `color [renk]` | yazı rengi; boşsa renk listesi |
 | `clear` | ekranı temizler |
 
-Henüz yazılmamış olanlar tabloda durur ve "henüz yazılmadı" der: `edit`
-(Aşama 12), `top`, `panic`, `reboot` (Aşama 13), `cube` (Aşama 14), `accel`.
+Henüz yazılmamış olanlar tabloda durur ve "henüz yazılmadı" der: `top`, `panic`, `reboot` (Aşama 13), `cube` (Aşama 14), `accel`.
 
 Yeni komut eklemek: bir `cmd_*` fonksiyonu yaz, `commands[]` tablosuna bir
 satır ekle (ad, kullanım, açıklama, fonksiyon, en az / en çok argüman).

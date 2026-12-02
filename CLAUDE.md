@@ -319,7 +319,7 @@ CCM'ye DMA erişemez; bu projede DMA kullanılmadığı için sorun değil.
   giden çıktıya renk kodu yazılmaz. Satırda en fazla 8 sözcük, 127 karakter; çift tırnak
   var. Betikler en fazla 3 düzey iç içe, hatalı satır betiği durdurmaz. Ek komut:
   `ls -l`. Shell `/home`'da başlar; `cd` tek başına `/home`'a gider. Henüz yazılmayanlar
-  tabloda "henüz yazılmadı" der: `edit` (12), `top`, `panic`, `reboot` (13; `reboot` ve
+  tabloda "henüz yazılmadı" der: `top`, `panic`, `reboot` (13; `reboot` ve
   `panic` için sistem çağrısı gerekecek, tabloya o aşamada eklenecek), `cube` (14),
   `accel`. `ktest` shell komutu **olmadı**: çekirdek içi çalıştığı için açılışta
   otomatik çalışmayı sürdürür. `apps/demo.c` silindi.
@@ -331,6 +331,14 @@ CCM'ye DMA erişemez; bu projede DMA kullanılmadığı için sorun değil.
 - Tuşlar: oklar, Home/End, Backspace, Delete, Enter, **Ctrl+S** kaydet,
   **Ctrl+Q** çık (kaydedilmemişse sor). Ekran kaydırma (dosya 28 satırdan uzunsa).
 - Kaydet = dosyayı O_TRUNC ile yaz; kalıcılık için sonraki sync beklenir.
+- **Aşama 12 kararları** (ayrıntı: `docs/EDIT.md`): `apps/edit.c` yalnızca sistem
+  çağrılarını kullanır, `make test` ile PC'de sınanır (`tests/test_edit.c`; ortak düzenek
+  `tests/host_env.h`). Tampon düz dizidir (6144 bayt, statik); satırlar taranarak bulunur.
+  Ekran: 1 başlık + 28 metin + 1 kısayol/ileti satırı; uzun satırda bütün görüntü 20'şer
+  sütun yatay kayar. Ek tuşlar: PgUp/PgDn, Tab (4'ün katına boşluk). Kaydederken sona
+  `\n` eklenir. Ctrl+Q sorusu: `e` / `h` / `Esc`. Gösterilemeyen baytlar `.` görünür.
+  `edit` betikten ve yönlendirmeyle çalışmaz. Bilinen sınır: disk doluyken kayıt yarım
+  kalabilir (O_TRUNC eski içeriği siler; metin tamponda durur). Geri alma ve arama yok.
 
 ## 3. SPI komut protokolü (STM32 = master)
 
@@ -427,9 +435,9 @@ fpga/quartus/   project.tcl (projeyi kurar; .qpf/.qsf üretilir, repoya girmez),
 stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
-stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell)
+stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell, editör)
 tools/          yardımcı scriptler (termkey.py: PC'den tuş gönderme, tfsdump.c: karttan indirilen TermFS görüntüsünü PC'de inceleme, check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
-docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, VFS.md, TERMFS.md, SHELL.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
+docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, VFS.md, TERMFS.md, SHELL.md, EDIT.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
 .claude/        hook ayarı (prompt günlüğü otomasyonu)
 ```
 
@@ -524,4 +532,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **11 tamam, sıradaki 12** (Aşama 11: shell; `make test` PASS, test_shell 372 kontrol; kartta ktest 15/15, komutlar/betikler/yönlendirme/geçmiş ST-LINK ile dosya sistemindeki etkilerinden doğrulandı 2026-12-02; kullanıcı monitörde doğruladı. Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; kartta ktest 15/15, kayıt ~1,2 s; reset sonrası dosyaların durduğunu kullanıcı monitörde doğruladı 2026-12-02. Kullanıcının ilk denemesinde bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor (PROMPT_LOG [017]). Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **12 kartta ölçüldü, monitör onayı bekliyor** (Aşama 12: editör; `make test` PASS, test_edit 209 kontrol; kartta `termkey --send` ile yazılıp kaydedilen dosya reset sonrası flash'tan doğru geldi 2026-12-02; ekran görüntüsü kullanıcı onayı bekliyor. Aşama 11: shell; `make test` PASS, test_shell 372 kontrol; kartta ktest 15/15, komutlar/betikler/yönlendirme/geçmiş ST-LINK ile dosya sistemindeki etkilerinden doğrulandı 2026-12-02; kullanıcı monitörde doğruladı. Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; kartta ktest 15/15, kayıt ~1,2 s; reset sonrası dosyaların durduğunu kullanıcı monitörde doğruladı 2026-12-02. Kullanıcının ilk denemesinde bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor (PROMPT_LOG [017]). Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

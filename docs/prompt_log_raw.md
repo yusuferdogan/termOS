@@ -487,3 +487,9 @@ aşama 11 planla uygula
 hepsini denedim oldu
 ~~~~
 
+## #077 — 2026-12-02 15:07:40 (oturum 0d869941)
+
+~~~~text
+aşama 12 planla uygula
+~~~~
+
