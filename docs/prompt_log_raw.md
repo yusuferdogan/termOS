@@ -349,3 +349,15 @@ klavye bulamadım. klavyesiz ilerleyemez miyiz? burdan bir terminalle kod gonder
 onaylıyorum
 ~~~~
 
+## #054 — 2026-12-02 12:40:12 (oturum 0d869941)
+
+~~~~text
+kabloyu fpga ya taktım
+~~~~
+
+## #055 — 2026-12-02 12:40:31 (oturum 0d869941)
+
+~~~~text
+ekran geldi, yazdıklarım görünüyor
+~~~~
+
