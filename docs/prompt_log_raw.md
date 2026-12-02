@@ -415,3 +415,9 @@ baktım
 monıtorde gordum klavye harflerını
 ~~~~
 
+## #065 — 2026-12-02 13:22:32 (oturum 0d869941)
+
+~~~~text
+aşama 8'in planını çıkar ve uygula
+~~~~
+

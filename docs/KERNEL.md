@@ -264,6 +264,8 @@ Sonuçlar ekrana yazılır ve `ktest_result[]` dizisinde durur.
 | sistem çağrısı | `svc` ile getpid/uptime/sleep/yield; geçersiz numara `-E_NOSYS`; çağırandaki ayrıcalık korunuyor; işaretçi denetimi sınırları |
 | ayrıcalıksız görev | CONTROL bit 0 = 1; kendini yükseltemiyor; `svc`'den ve uykudan sonra yine ayrıcalıksız; `cpsid i` etkisiz; fonksiyon dönünce `sys_exit` |
 | konsol (tty) | `sys_write`/`sys_read` argüman denetimleri; kutuya konan tuşlar satır disiplininden geçip `sys_read`'den çıkıyor; ham kip |
+| bellek ayırıcı | 64 bloğun hepsi alınıyor, üst üste binmiyor; dolu havuzda 0; çift bırakma, hizasız ve havuz dışı adres reddediliyor; en düşük numaralı boş blok veriliyor |
+| dosya sistemi (VFS) | gerçek `/dev` ve `/proc` üzerinde `svc` yolundan: `/proc/uptime` saati tutuyor, `/proc/tasks` görev adlarını içeriyor, `/dev/led_blue` LED'i gerçekten değiştiriyor, hata kodları, işaretçi denetimi, `chdir`/göreli yol, `readdir`, fd tablosunun dolması |
 
 Testlerin gerçekten hata yakaladığı, çekirdeğe kasıtlı hata konarak denendi
 (ayrıntı: `docs/PROMPT_LOG.md` [011]).
@@ -320,7 +322,7 @@ dört LED yanar ve sistem durur.
 
 ## 8. Bu aşamada olmayanlar
 
-- **Sabit bloklu bellek ayırıcı (`kmem_alloc`):** ilk kullanıcısı VFS olduğu
-  için Aşama 8'e bırakıldı.
+- **Sabit bloklu bellek ayırıcı (`kmem_alloc`):** Aşama 8'de yazıldı
+  (`kernel/kmem.S`; anlatımı `docs/VFS.md` bölüm 1).
 - **Panik ekranı:** beklenmeyen istisnada şimdilik dört LED birden yanar
   (Aşama 13).

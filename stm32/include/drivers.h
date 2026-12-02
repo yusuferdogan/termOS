@@ -25,6 +25,7 @@ void led_init(void);
 void led_on(uint32_t led);              /* LED_GREEN / ORANGE / RED / BLUE */
 void led_off(uint32_t led);
 void led_toggle(uint32_t led);
+uint32_t led_get(uint32_t led);         /* 1 = yaniyor, 0 = sonuk */
 
 /* ---- drivers/spi2.S ---- */
 void    spi2_init(uint32_t br);         /* br: SPI_BR_DIV* */

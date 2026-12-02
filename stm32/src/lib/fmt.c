@@ -54,3 +54,58 @@ void fmt_hex8(uint8_t value, char *buf)
     buf[3] = digits[value & 0x0Fu];
     buf[4] = '\0';
 }
+
+/* ---- yazi biriktirici ---- */
+
+void sb_init(strbuf_t *sb, char *buf, uint32_t cap)
+{
+    sb->buf = buf;
+    sb->cap = cap;
+    sb->len = 0;
+}
+
+void sb_putc(strbuf_t *sb, char c)
+{
+    if (sb->len < sb->cap) {
+        sb->buf[sb->len++] = c;
+    }
+}
+
+void sb_puts(strbuf_t *sb, const char *s)
+{
+    while (*s != '\0') {
+        sb_putc(sb, *s++);
+    }
+}
+
+void sb_u32(strbuf_t *sb, uint32_t value)
+{
+    char num[U32_MAX_DIGITS + 1];
+
+    (void)fmt_u32(value, num);
+    sb_puts(sb, num);
+}
+
+void sb_u32_pad(strbuf_t *sb, uint32_t value, uint32_t width, char pad)
+{
+    char     num[U32_MAX_DIGITS + 1];
+    uint32_t len = fmt_u32(value, num);
+
+    while (len < width) {
+        sb_putc(sb, pad);
+        len++;
+    }
+    sb_puts(sb, num);
+}
+
+void sb_field(strbuf_t *sb, const char *s, uint32_t width)
+{
+    uint32_t n = 0;
+
+    while (s[n] != '\0' && n < width) {
+        sb_putc(sb, s[n++]);
+    }
+    while (n++ < width) {
+        sb_putc(sb, ' ');
+    }
+}

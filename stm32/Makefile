@@ -76,8 +76,13 @@ $(BUILD)/test_tty.exe: tests/test_tty.c $(TTY_PORTABLE) $(wildcard include/*.h)
 	@mkdir -p $(BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) tests/test_tty.c $(TTY_PORTABLE) -o $@
 
-test: $(BUILD)/test_tty.exe
+$(BUILD)/test_vfs.exe: tests/test_vfs.c src/vfs/vfs.c $(wildcard include/*.h)
+	@mkdir -p $(BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) tests/test_vfs.c src/vfs/vfs.c -o $@
+
+test: $(BUILD)/test_tty.exe $(BUILD)/test_vfs.exe
 	$(BUILD)/test_tty.exe
+	$(BUILD)/test_vfs.exe
 
 clean:
 	rm -rf $(BUILD)

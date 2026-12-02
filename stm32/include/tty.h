@@ -3,7 +3,7 @@
  *
  * Cekirdek gorevleri bu fonksiyonlari dogrudan cagirir. Uygulamalar
  * (ayricaliksiz) cagiramaz; onlar sys_write / sys_read / sys_tty_mode kullanir
- * (syscall.h), cekirdek o cagrilari buradaki k_sys_* fonksiyonlarina yollar.
+ * (syscall.h); o cagrilar VFS ve /dev/tty uzerinden buraya gelir.
  */
 #ifndef TTY_H
 #define TTY_H
@@ -20,10 +20,5 @@ int  tty_set_mode(uint32_t mode);               /* TTY_MODE_*; 0 ya da -E_INVAL 
 /* ST-LINK ile okunabilen sayaclar */
 extern volatile uint32_t tty_stat_keys;         /* satir disiplinine verilen tus sayisi */
 extern volatile uint32_t tty_stat_out;          /* konsola yazilan bayt sayisi */
-
-/* Sistem cagrisi govdeleri (kernel/svc.S tablosundan cagrilir) */
-int  k_sys_write(uint32_t fd, const char *buf, uint32_t n);
-int  k_sys_read(uint32_t fd, char *buf, uint32_t n);
-int  k_sys_tty_mode(uint32_t mode);
 
 #endif /* TTY_H */

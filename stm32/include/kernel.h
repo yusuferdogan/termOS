@@ -74,6 +74,11 @@ uint32_t os_current_id(void);
  * need_write = 0: RAM, CCM ya da flash; 1: yalnizca RAM ya da CCM. */
 int      k_user_range_ok(uint32_t addr, uint32_t len, uint32_t need_write);
 
+/* ---- kernel/kmem.S ---- sabit bloklu ayirici: KMEM_BLOCKS adet KMEM_BLOCK_SIZE bayt */
+void    *kmem_alloc(void);              /* blok adresi; yer yoksa 0. Icerik sifirlanmaz. */
+int      kmem_free(void *block);        /* 0; gecersiz adres ya da zaten bos blok: -1 */
+uint32_t kmem_free_count(void);         /* bos blok sayisi */
+
 /* ---- kernel/time.S ---- */
 void     os_sleep(uint32_t ms);
 void     os_yield(void);
@@ -100,7 +105,7 @@ typedef struct {
 void ktest_regs_worker(void *arg);      /* arg: ktest_regs_arg_t * */
 
 /* ---- apps/ktest.c ---- */
-#define KTEST_COUNT     11
+#define KTEST_COUNT     13
 #define KTEST_NOT_RUN   0
 #define KTEST_PASS      1
 #define KTEST_FAIL      2

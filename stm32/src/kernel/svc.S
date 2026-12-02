@@ -193,31 +193,25 @@ k_user_range_ok:
 /* ---- cagri tablosu: indeks = SYSNO_* ---- */
         .section .rodata.k_syscall_table, "a", %progbits
         .balign 4
-        .weak   k_sys_read              /* tty gelene kadar (Asama 7 adim 3) -E_NOSYS */
-        .weak   k_sys_write
-        .weak   k_sys_tty_mode
-        .thumb_set k_sys_read, k_sys_nosys
-        .thumb_set k_sys_write, k_sys_nosys
-        .thumb_set k_sys_tty_mode, k_sys_nosys
 k_syscall_table:
-        .word   k_task_exit             /*  0 exit */
+        .word   k_sys_exit              /*  0 exit                 vfs/sys_file.c (fd'leri kapatir, k_task_exit) */
         .word   k_sys_sleep             /*  1 sleep(ms) */
         .word   k_sys_yield             /*  2 yield */
         .word   os_current_id           /*  3 getpid */
-        .word   k_sys_nosys             /*  4 open      (Asama 8) */
-        .word   k_sys_nosys             /*  5 close     (Asama 8) */
-        .word   k_sys_read              /*  6 read(fd, buf, n)   tty/tty.c */
-        .word   k_sys_write             /*  7 write(fd, buf, n)  tty/tty.c */
-        .word   k_sys_nosys             /*  8 lseek     (Asama 8) */
+        .word   k_sys_open              /*  4 open(path, flags)    vfs/sys_file.c */
+        .word   k_sys_close             /*  5 close(fd) */
+        .word   k_sys_read              /*  6 read(fd, buf, n) */
+        .word   k_sys_write             /*  7 write(fd, buf, n) */
+        .word   k_sys_lseek             /*  8 lseek(fd, off, whence) */
         .word   k_sys_nosys             /*  9 mkdir     (Asama 9) */
         .word   k_sys_nosys             /* 10 unlink    (Asama 9) */
         .word   k_sys_nosys             /* 11 rename    (Asama 9) */
-        .word   k_sys_nosys             /* 12 stat      (Asama 8) */
-        .word   k_sys_nosys             /* 13 readdir   (Asama 8) */
-        .word   k_sys_nosys             /* 14 chdir     (Asama 8) */
-        .word   k_sys_nosys             /* 15 getcwd    (Asama 8) */
+        .word   k_sys_stat              /* 12 stat(path, *st) */
+        .word   k_sys_readdir           /* 13 readdir(fd, *ent) */
+        .word   k_sys_chdir             /* 14 chdir(path) */
+        .word   k_sys_getcwd            /* 15 getcwd(buf, n) */
         .word   k_sys_nosys             /* 16 sync      (Asama 10) */
-        .word   k_sys_tty_mode          /* 17 tty_mode(mode)     tty/tty.c */
+        .word   k_sys_tty_mode          /* 17 tty_mode(mode) */
         .word   os_uptime_ms            /* 18 uptime_ms */
         .if     (. - k_syscall_table) != (SYSNO_COUNT * 4)
         .error  "k_syscall_table boyu SYSNO_COUNT ile uyusmuyor"

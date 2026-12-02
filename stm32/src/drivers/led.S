@@ -106,3 +106,23 @@ led_toggle:
         bx      lr
         .size   led_toggle, . - led_toggle
         .ltorg
+
+/*
+ * uint32_t led_get(uint32_t led)
+ *   Girdi: r0 = LED numarasi. Cikti: r0 = 1 yaniyor, 0 sonuk (cikis yazmacindan okunur).
+ *   Bozar: r1-r2. Kesme: guvenli.
+ */
+        .section .text.led_get, "ax", %progbits
+        .global led_get
+        .type   led_get, %function
+        .thumb_func
+led_get:
+        and     r0, r0, #LED_MASK
+        adds    r0, r0, #LED_FIRST_PIN
+        ldr     r2, =GPIOD_BASE
+        ldr     r1, [r2, #GPIO_ODR]
+        lsrs    r1, r1, r0
+        and     r0, r1, #1
+        bx      lr
+        .size   led_get, . - led_get
+        .ltorg

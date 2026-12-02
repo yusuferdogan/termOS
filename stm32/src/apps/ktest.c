@@ -417,7 +417,7 @@ static int test_syscall(void)
     CHECK(dt >= 19 && dt <= 26);
     CHECK(sys_yield() == 0);
     CHECK(svc_bad_number() == -E_NOSYS);
-    CHECK(sys_open("x", 0) == -E_NOSYS);        /* tabloda var, henuz yazilmadi */
+    CHECK(sys_mkdir("x") == -E_NOSYS);          /* tabloda var, henuz yazilmadi */
     CHECK((read_control() & CONTROL_NPRIV) == 0);       /* hala ayricalikli */
 
     CHECK(k_user_range_ok(MEM_RAM_BASE, 16, 1) == 1);
@@ -514,6 +514,177 @@ static int test_tty(void)
     return 1;
 }
 
+/* 11: sabit bloklu ayirici. Butun bloklar alinabiliyor mu, ayri mi, havuz
+ * dolunca 0 donuyor mu, hatali / cift birakma reddediliyor mu. */
+static int test_kmem(void)
+{
+    static void *blk[KMEM_BLOCKS];
+    uint32_t base = kmem_free_count();
+    uint32_t n = 0;
+
+    CHECK(base == KMEM_BLOCKS);                 /* testten once kimse blok tutmuyor */
+    for (n = 0; n < KMEM_BLOCKS; n++) {
+        blk[n] = kmem_alloc();
+        CHECK(blk[n] != 0);
+        CHECK(((uint32_t)blk[n] & 7u) == 0);
+        if (n > 0) {                            /* bloklar ust uste binmez */
+            CHECK((uint32_t)blk[n] - (uint32_t)blk[n - 1] == KMEM_BLOCK_SIZE);
+        }
+        ((uint8_t *)blk[n])[0] = (uint8_t)n;    /* iki ucuna yaz */
+        ((uint8_t *)blk[n])[KMEM_BLOCK_SIZE - 1] = (uint8_t)~n;
+    }
+    CHECK(kmem_free_count() == 0);
+    CHECK(kmem_alloc() == 0);                   /* havuz dolu */
+    for (n = 0; n < KMEM_BLOCKS; n++) {
+        CHECK(((uint8_t *)blk[n])[0] == (uint8_t)n);
+        CHECK(((uint8_t *)blk[n])[KMEM_BLOCK_SIZE - 1] == (uint8_t)~n);
+    }
+    CHECK(kmem_free(blk[37]) == 0);
+    CHECK(kmem_free_count() == 1);
+    CHECK(kmem_free(blk[37]) == -1);            /* cift birakma */
+    CHECK(kmem_free((uint8_t *)blk[5] + 4) == -1);      /* blok basi degil */
+    CHECK(kmem_free((void *)MEM_RAM_BASE) == -1 || blk[0] == (void *)MEM_RAM_BASE);
+    CHECK(kmem_free((uint8_t *)blk[KMEM_BLOCKS - 1] + KMEM_BLOCK_SIZE) == -1);  /* havuzun hemen sonrasi */
+    CHECK(kmem_free((uint8_t *)blk[0] - KMEM_BLOCK_SIZE) == -1);                /* hemen oncesi */
+    CHECK(kmem_free(0) == -1);
+    CHECK(kmem_free_count() == 1);
+    CHECK(kmem_alloc() == blk[37]);             /* bosalan blok geri gelir */
+    CHECK(kmem_free(blk[0]) == 0);
+    CHECK(kmem_free(blk[63]) == 0);
+    CHECK(kmem_free(blk[32]) == 0);             /* ikinci harita sozcugunun ilk biti */
+    CHECK(kmem_free_count() == 3);
+    CHECK(kmem_alloc() == blk[0]);              /* en dusuk numarali bos blok */
+    CHECK(kmem_alloc() == blk[32]);
+    CHECK(kmem_alloc() == blk[63]);
+    for (n = 0; n < KMEM_BLOCKS; n++) {
+        CHECK(kmem_free(blk[n]) == 0);
+    }
+    CHECK(kmem_free_count() == KMEM_BLOCKS);
+    return 1;
+}
+
+static int has_text(const char *buf, int len, const char *word)
+{
+    for (int i = 0; i < len; i++) {
+        int k = 0;
+
+        while (word[k] != '\0' && i + k < len && buf[i + k] == word[k]) {
+            k++;
+        }
+        if (word[k] == '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* 12: dosya sistemi cagrilari, gercek /dev ve /proc uzerinde (svc yolundan). */
+static int test_vfs(void)
+{
+    static char buf[KMEM_BLOCK_SIZE];
+    struct sys_stat st;
+    struct sys_dirent ent;
+    uint32_t led_before = led_get(LED_BLUE);
+    uint32_t t0;
+    uint32_t sec;
+    int fd;
+    int n;
+
+    /* fd 0-2 acik baslar; ilk bos numara 3 */
+    fd = sys_open("/proc/uptime", O_RDONLY);
+    CHECK(fd == 3);
+    t0 = os_uptime_ms();
+    n = sys_read(fd, buf, sizeof buf);
+    CHECK(n >= 6 && buf[n - 1] == '\n' && buf[n - 5] == '.');   /* "S.mmm\n" */
+    sec = 0;
+    for (int i = 0; i < n - 5; i++) {
+        CHECK(buf[i] >= '0' && buf[i] <= '9');
+        sec = sec * 10u + (uint32_t)(buf[i] - '0');
+    }
+    CHECK(sec == t0 / 1000u || sec == (t0 + 5u) / 1000u);
+    CHECK(sys_read(fd, buf, sizeof buf) == 0);          /* konum ilerledi: dosya sonu */
+    CHECK(sys_lseek(fd, 0, SEEK_SET) == 0);
+    CHECK(sys_read(fd, buf, 1) == 1 && buf[0] >= '0' && buf[0] <= '9');
+    CHECK(sys_write(fd, "1", 1) == -E_BADF);            /* okumak icin acildi */
+    CHECK(sys_close(fd) == 0);
+    CHECK(sys_close(fd) == -E_BADF);
+    CHECK(sys_open("/proc/uptime", O_WRONLY) == -E_ROFS);       /* procfs salt okunur */
+
+    /* /proc/tasks: bu gorevin ve klavye gorevinin adi gecmeli; kmem blogu geri verilmeli */
+    fd = sys_open("/proc/tasks", O_RDONLY);
+    CHECK(fd == 3);
+    n = sys_read(fd, buf, sizeof buf);
+    CHECK(n > 40 && has_text(buf, n, "klavye") && has_text(buf, n, "calisiyor"));
+    CHECK(sys_close(fd) == 0);
+    fd = sys_open("/proc/meminfo", O_RDONLY);
+    n = sys_read(fd, buf, sizeof buf);
+    CHECK(n > 40 && has_text(buf, n, "kmem bos"));
+    CHECK(sys_close(fd) == 0);
+    CHECK(kmem_free_count() == KMEM_BLOCKS);
+
+    /* /dev/led_blue: yazinca gercek LED degisir, okuyunca durumu gelir */
+    fd = sys_open("/dev/led_blue", O_RDWR);
+    CHECK(fd == 3);
+    CHECK(sys_write(fd, "on\n", 3) == 3 && led_get(LED_BLUE) == 1);
+    CHECK(sys_read(fd, buf, sizeof buf) == 3 && buf[0] == 'o' && buf[1] == 'n' && buf[2] == '\n');
+    CHECK(sys_write(fd, "off", 3) == 3 && led_get(LED_BLUE) == 0);
+    CHECK(sys_read(fd, buf, sizeof buf) == 4 && buf[1] == 'f');     /* aygit: konum tutulmaz */
+    CHECK(sys_write(fd, "1", 1) == 1 && led_get(LED_BLUE) == 1);
+    CHECK(sys_write(fd, "belki", 5) == -E_INVAL && led_get(LED_BLUE) == 1);
+    CHECK(sys_lseek(fd, 0, SEEK_SET) == -E_INVAL);
+    CHECK(sys_write(fd, led_before ? "on" : "off", led_before ? 2 : 3) > 0);
+    CHECK(sys_close(fd) == 0);
+
+    /* /dev/null */
+    fd = sys_open("/dev/null", O_RDWR);
+    CHECK(sys_write(fd, buf, 100) == 100);
+    CHECK(sys_read(fd, buf, 100) == 0);
+    CHECK(sys_close(fd) == 0);
+
+    /* hatalar ve isaretci denetimi */
+    CHECK(sys_open("/dev/yok", O_RDONLY) == -E_NOENT);
+    CHECK(sys_open("/yok/x", O_RDONLY) == -E_NOENT);
+    CHECK(sys_open("/dev/null/x", O_RDONLY) == -E_NOTDIR);
+    CHECK(sys_open("/dev", O_WRONLY) == -E_ISDIR);
+    CHECK(sys_open((const char *)0x40000000u, O_RDONLY) == -E_FAULT);
+    CHECK(sys_open((const char *)0, O_RDONLY) == -E_FAULT);
+    CHECK(sys_stat("/dev", (struct sys_stat *)MEM_FLASH_BASE) == -E_FAULT);
+    CHECK(sys_getcwd((char *)MEM_FLASH_BASE, 16) == -E_FAULT);
+    CHECK(sys_stat("/dev/tty", &st) == 0 && st.type == FS_TYPE_DEV);
+    CHECK(sys_stat("/proc", &st) == 0 && st.type == FS_TYPE_DIR);
+    CHECK(sys_stat("/proc/tasks", &st) == 0 && st.type == FS_TYPE_FILE);
+
+    /* calisma dizini ve goreli yol */
+    CHECK(sys_getcwd(buf, sizeof buf) == 1 && buf[0] == '/' && buf[1] == '\0');
+    CHECK(sys_chdir("/proc/tasks") == -E_NOTDIR);
+    CHECK(sys_chdir("dev") == 0);
+    CHECK(sys_getcwd(buf, sizeof buf) == 4 && buf[1] == 'd' && buf[4] == '\0');
+    CHECK(sys_stat("null", &st) == 0 && st.type == FS_TYPE_DEV);
+    CHECK(sys_stat("../proc/uptime", &st) == 0 && st.type == FS_TYPE_FILE);
+    CHECK(sys_chdir("..") == 0);
+    CHECK(sys_getcwd(buf, sizeof buf) == 1);
+
+    /* klasor listeleme: kokte dev ve proc */
+    fd = sys_open("/", O_RDONLY);
+    CHECK(fd == 3);
+    CHECK(sys_readdir(fd, &ent) == 1 && ent.name[0] == 'd' && ent.type == FS_TYPE_DIR);
+    CHECK(sys_readdir(fd, &ent) == 1 && ent.name[0] == 'p');
+    CHECK(sys_readdir(fd, &ent) == 0);
+    CHECK(sys_read(fd, buf, 4) == -E_ISDIR);
+    CHECK(sys_close(fd) == 0);
+
+    /* fd tablosu: 3..7 dolar, sonra -E_MFILE; kapatinca yer acilir */
+    for (fd = 3; fd < FS_FD_MAX; fd++) {
+        CHECK(sys_open("/dev/null", O_RDONLY) == fd);
+    }
+    CHECK(sys_open("/dev/null", O_RDONLY) == -E_MFILE);
+    for (fd = 3; fd < FS_FD_MAX; fd++) {
+        CHECK(sys_close(fd) == 0);
+    }
+    CHECK((read_control() & CONTROL_NPRIV) == 0);
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -529,6 +700,8 @@ static const struct {
     { "sistem cagrisi",     test_syscall },
     { "ayricaliksiz gorev", test_user  },
     { "konsol (tty)",       test_tty   },
+    { "bellek ayirici",     test_kmem  },
+    { "dosya sistemi (VFS)", test_vfs  },
 };
 
 /* Adi yazar ve KT_NAME_WIDTH sutuna kadar noktayla doldurur. */

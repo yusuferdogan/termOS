@@ -17,6 +17,7 @@
  */
 #include <stdint.h>
 #include "drivers.h"
+#include "fs_dev.h"
 #include "kernel.h"
 #include "tty.h"
 
@@ -60,6 +61,7 @@ int main(void)
     }
 
     tty_init();
+    fs_init();                  /* VFS + /dev + /proc; her gorevin fd 0-2'si /dev/tty */
     kbd_init();
 
     (void)os_task_create(kbd_task,  0, OS_PRIO_HIGH,   "klavye", kbd_stack,  KBD_STACK);

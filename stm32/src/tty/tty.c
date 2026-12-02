@@ -14,15 +14,13 @@
  * Yanki, okuyan gorev in_lock'u tutarken out_lock'u alir; ters sira hic
  * kullanilmadigi icin kilitlenme olmaz.
  *
- * Asama 8'de fd'ler VFS'ten gececek; simdilik fd 0, 1, 2 dogrudan buraya gelir.
+ * Uygulamalar buraya VFS uzerinden ulasir: fd 0, 1, 2 /dev/tty'ye aciktir (vfs/devfs.c).
  */
 #include "tty.h"
 #include "console.h"
 #include "drivers.h"
 #include "kernel.h"
 #include "ldisc.h"
-
-#define TTY_FD_MAX  2           /* 0 = stdin, 1 = stdout, 2 = stderr; ucu de konsol */
 
 volatile uint32_t tty_stat_keys;
 volatile uint32_t tty_stat_out;
@@ -120,39 +118,4 @@ int tty_set_mode(uint32_t mode)
     r = ldisc_set_mode(&ld, mode);
     (void)os_mutex_unlock(&in_lock);
     return r == 0 ? 0 : -E_INVAL;
-}
-
-/* ---- sistem cagrisi govdeleri: argumanlari denetler, sonra yukaridakileri cagirir ---- */
-
-int k_sys_write(uint32_t fd, const char *buf, uint32_t n)
-{
-    if (fd > TTY_FD_MAX) {
-        return -E_BADF;
-    }
-    if (n == 0) {
-        return 0;
-    }
-    if (!k_user_range_ok((uint32_t)buf, n, 0)) {
-        return -E_FAULT;
-    }
-    return tty_write(buf, n);
-}
-
-int k_sys_read(uint32_t fd, char *buf, uint32_t n)
-{
-    if (fd > TTY_FD_MAX) {
-        return -E_BADF;
-    }
-    if (n == 0) {
-        return 0;
-    }
-    if (!k_user_range_ok((uint32_t)buf, n, 1)) {
-        return -E_FAULT;
-    }
-    return tty_read(buf, n);
-}
-
-int k_sys_tty_mode(uint32_t mode)
-{
-    return tty_set_mode(mode);
 }

@@ -192,10 +192,23 @@
 
 /* Hata kodlari: sistem cagrilari basarisizlikta bunlarin EKSILISINI dondurur
  * (sayilar Linux'takilerle ayni). */
+#define E_NOENT             2       /* boyle bir dosya ya da klasor yok */
 #define E_BADF              9       /* gecersiz dosya tanimlayicisi */
+#define E_NOMEM             12      /* bellek kalmadi */
+#define E_ACCES             13      /* bu islem bu dosyada yapilamaz */
 #define E_FAULT             14      /* gecersiz adres */
+#define E_NOTDIR            20      /* klasor degil */
+#define E_ISDIR             21      /* klasor (dosya islemi yapilamaz) */
 #define E_INVAL             22      /* gecersiz arguman */
+#define E_MFILE             24      /* gorevin butun fd'leri dolu */
+#define E_ROFS              30      /* salt okunur dosya sistemi */
+#define E_NAMETOOLONG       36      /* ad ya da yol cok uzun */
 #define E_NOSYS             38      /* boyle bir cagri yok / henuz yazilmadi */
+
+/* Sabit bloklu bellek ayirici (kernel/kmem.S) */
+#define KMEM_BLOCK_SIZE     512
+#define KMEM_BLOCK_SHIFT    9       /* log2(KMEM_BLOCK_SIZE) */
+#define KMEM_BLOCKS         64      /* toplam 32 KB; kullanim haritasi 2 sozcuk */
 
 /* tty kipleri (sys_tty_mode) */
 #define TTY_MODE_CANON      0       /* satir tamponlu, yankili */
