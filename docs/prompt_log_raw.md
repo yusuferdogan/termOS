@@ -481,3 +481,9 @@ son kayıt: sıra 6, flash sektor 11. durum: kayıtla aynı siyah resete basyım
 aşama 11 planla uygula
 ~~~~
 
+## #076 — 2026-12-02 15:06:42 (oturum 0d869941)
+
+~~~~text
+hepsini denedim oldu
+~~~~
+
