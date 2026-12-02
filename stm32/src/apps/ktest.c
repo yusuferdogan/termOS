@@ -543,7 +543,8 @@ static int test_kmem(void)
     CHECK(kmem_free_count() == 1);
     CHECK(kmem_free(blk[37]) == -1);            /* cift birakma */
     CHECK(kmem_free((uint8_t *)blk[5] + 4) == -1);      /* blok basi degil */
-    CHECK(kmem_free((void *)MEM_RAM_BASE) == -1 || blk[0] == (void *)MEM_RAM_BASE);
+    CHECK(kmem_free(blk) == -1);                /* havuz disi (bu dizinin kendisi) */
+    CHECK(kmem_free((void *)MEM_CCM_BASE) == -1);
     CHECK(kmem_free((uint8_t *)blk[KMEM_BLOCKS - 1] + KMEM_BLOCK_SIZE) == -1);  /* havuzun hemen sonrasi */
     CHECK(kmem_free((uint8_t *)blk[0] - KMEM_BLOCK_SIZE) == -1);                /* hemen oncesi */
     CHECK(kmem_free(0) == -1);

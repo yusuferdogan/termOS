@@ -13,6 +13,7 @@ Etkilesimli kipten cikis: Ctrl+] . (Ctrl+C karta 0x03 olarak gonderilir.)
 
 Notlar:
   - Bu arac calisirken OpenOCD ST-LINK'i tutar; "make flash" oncesi kapat.
+  - Her tus icin islemci birkac milisaniye durdurulur (bkz. OpenOcd sinifi).
   - Kutunun adresi stm32/build/termos.elf'ten okunur; kartta AYNI derleme
     yuklu olmali (once "make flash").
   - Etkilesimli kip yalnizca Windows'ta calisir (msvcrt).
@@ -24,6 +25,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +41,7 @@ INJ_RD = 4
 INJ_BUF = 8
 KEY_ENTER = 0x0A
 KEY_BACKSPACE = 0x08
+POLL_S = 0.03           # kutu doluyken yeniden deneme araligi (kart 20 ms'de bir okur)
 EXIT_KEY = "\x1d"       # Ctrl+]
 
 # Windows konsolunda ozel tuslar iki parca gelir: 0x00 ya da 0xE0, sonra kod
@@ -90,7 +93,12 @@ def elf_symbols(elf, names):
 
 
 class OpenOcd:
-    """OpenOCD'yi baslatir ve TCL portundan komut gonderir. Karti DURDURMAZ."""
+    """OpenOCD'yi baslatir ve TCL portundan komut gonderir.
+
+    Islemci calisirken ST-LINK, RAM'in ilk 16 KB'inin otesini dogru okuyamiyor
+    (bayat deger donuyor; kartta olculdu 2026-12-02, nedeni bilinmiyor). Bu yuzden
+    bellek erisimleri "with ocd.paused():" icinde yapilir: islemci birkac
+    milisaniye durdurulur, erisim yapilir, yeniden baslatilir."""
 
     def __init__(self):
         exe = find_tool("openocd")
@@ -102,14 +110,18 @@ class OpenOcd:
                      "Once onu kapat.")
         except OSError:
             pass
+        # OpenOCD her "halt" icin bir satir yazar. Cikti okunmayan bir boruya
+        # baglanirsa boru dolunca OpenOCD kilitlenir; bu yuzden gecici dosyaya gider.
+        self.log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(
             [exe, "-f", "board/stm32f4discovery.cfg", "-c", "init"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            stdout=subprocess.DEVNULL, stderr=self.log)
         self.sock = None
         deadline = time.time() + 10
         while time.time() < deadline:
             if self.proc.poll() is not None:
-                err = self.proc.stderr.read().decode("utf-8", "replace")
+                self.log.seek(0)
+                err = self.log.read().decode("utf-8", "replace")
                 sys.exit("HATA: OpenOCD baslamadi. USB kablosu Discovery'de mi, baska bir "
                          "OpenOCD acik mi?\n" + err[-600:])
             try:
@@ -131,6 +143,9 @@ class OpenOcd:
                 raise ConnectionError("OpenOCD baglantisi koptu")
             buf += chunk
         return buf[:-1].decode("ascii", "replace").strip()
+
+    def paused(self):
+        return _Paused(self)
 
     def read32(self, addr, count=1):
         words = [int(w, 0) for w in self.cmd(f"read_memory 0x{addr:08x} 32 {count}").split()]
@@ -159,6 +174,22 @@ class OpenOcd:
             self.proc.kill()
 
 
+class _Paused:
+    def __init__(self, ocd):
+        self.ocd = ocd
+
+    def __enter__(self):
+        self.ocd.cmd("halt")
+        return self.ocd
+
+    def __exit__(self, *exc):
+        try:
+            self.ocd.cmd("resume")
+        except (OSError, ConnectionError):
+            pass
+        return False
+
+
 class Injector:
     def __init__(self, ocd, base):
         self.ocd = ocd
@@ -168,24 +199,25 @@ class Injector:
         """Bir karakter gonderir. Kutu doluysa kart okuyana kadar bekler."""
         deadline = time.time() + timeout
         while True:
-            wr, rd = self.ocd.read32(self.base + INJ_WR, 2)
-            if (wr - rd) & 0xFFFFFFFF < INJ_LEN:
-                break
+            with self.ocd.paused():
+                wr, rd = self.ocd.read32(self.base + INJ_WR, 2)
+                if (wr - rd) & 0xFFFFFFFF < INJ_LEN:
+                    # once bayt, sonra sayac: kart yarim yazilmis girdiyi goremez
+                    self.ocd.write8(self.base + INJ_BUF + (wr & (INJ_LEN - 1)), code)
+                    self.ocd.write32(self.base + INJ_WR, wr + 1)
+                    return True
             if time.time() > deadline:
                 return False
-            time.sleep(0.005)
-        # once bayt, sonra sayac: kart yarim yazilmis girdiyi goremez
-        self.ocd.write8(self.base + INJ_BUF + (wr & (INJ_LEN - 1)), code)
-        self.ocd.write32(self.base + INJ_WR, wr + 1)
-        return True
+            time.sleep(POLL_S)
 
     def wait_empty(self, timeout=1.0):
         deadline = time.time() + timeout
         while time.time() < deadline:
-            wr, rd = self.ocd.read32(self.base + INJ_WR, 2)
+            with self.ocd.paused():
+                wr, rd = self.ocd.read32(self.base + INJ_WR, 2)
             if wr == rd:
                 return True
-            time.sleep(0.005)
+            time.sleep(POLL_S)
         return False
 
 
@@ -252,7 +284,7 @@ def main():
     if not os.path.exists(args.elf):
         sys.exit(f"HATA: {args.elf} yok; once stm32 klasorunde 'make'")
     syms = elf_symbols(args.elf, {"kbd_inject", "tty_stat_keys", "tty_stat_out",
-                                  "demo_lines", "demo_last", "demo_last_len"})
+                                  "demo_lines", "demo_last", "demo_last_len", "demo_cmds_done"})
     if "kbd_inject" not in syms:
         sys.exit("HATA: ELF'te kbd_inject simgesi yok")
 
@@ -266,19 +298,23 @@ def main():
             if not inj.wait_empty():
                 sys.exit("HATA: kart son karakterleri okumadi")
         if args.status or args.send is not None:
-            wr, rd = ocd.read32(syms["kbd_inject"], 2)
-            print(f"kutu: wr={wr} rd={rd}")
-            time.sleep(0.2)
-            if "tty_stat_keys" in syms:
-                keys, = ocd.read32(syms["tty_stat_keys"])
-                out, = ocd.read32(syms["tty_stat_out"])
-                print(f"konsol: {keys} tus okundu, {out} bayt yazildi")
-            if "demo_lines" in syms:
-                lines, = ocd.read32(syms["demo_lines"])
-                length, = ocd.read32(syms["demo_last_len"])
-                last = bytes(ocd.read8(syms["demo_last"], 16)).split(b"\0")[0]
-                print(f"demo: {lines} satir okudu; son satir ({length} karakter): "
-                      f"{last.decode('ascii', 'replace')!r}")
+            time.sleep(0.3)             # son komutun islenmesi icin
+            with ocd.paused():
+                wr, rd = ocd.read32(syms["kbd_inject"], 2)
+                print(f"kutu: wr={wr} rd={rd}")
+                if "tty_stat_keys" in syms:
+                    keys, = ocd.read32(syms["tty_stat_keys"])
+                    out, = ocd.read32(syms["tty_stat_out"])
+                    print(f"konsol: {keys} tus okundu, {out} bayt yazildi")
+                if "demo_lines" in syms:
+                    lines, = ocd.read32(syms["demo_lines"])
+                    length, = ocd.read32(syms["demo_last_len"])
+                    last = bytes(ocd.read8(syms["demo_last"], 16)).split(b"\0")[0]
+                    print(f"demo: {lines} satir okudu; son satir ({length} karakter): "
+                          f"{last.decode('ascii', 'replace')!r}")
+                if "demo_cmds_done" in syms:
+                    done, = ocd.read32(syms["demo_cmds_done"])
+                    print(f"demo: {done} komut tamamlandi")
         else:
             interactive(inj)
     finally:

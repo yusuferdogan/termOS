@@ -151,7 +151,7 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
   Caps Lock, oklar, Home/End, Delete, PgUp/PgDn; özel tuş kodları `kernel_layout.h`'de.
   **Hata ayıklama girişi** (PS/2 klavye yokken, 2026-12-02): `tools/termkey.py` PC'de basılan
   tuşları OpenOCD/ST-LINK ile RAM'deki `kbd_inject` kutusuna yazar; klavye görevi kutuyu
-  20 ms'de bir yoklar ve karakterleri aynı kuyruğa koyar. PS/2 yolunun yerine geçmez,
+  20 ms'de bir yoklar ve karakterleri aynı kuyruğa koyar. Araç her erişimde işlemciyi ~25 ms durdurur: işlemci çalışırken ST-LINK RAM'in ilk 16 KB'ının ötesini doğru okumuyor (ölçüldü 2026-12-02, nedeni bilinmiyor; hata ayıklayıcıyla RAM okurken de önce `halt`). PS/2 yolunun yerine geçmez,
   yanında durur), `flash` (sektör silme/yazma), `led`,
   `button`, `accel` (kart üstü LIS3DSH, SPI1).
 - **Uygulamalar:** `shell`, `edit` (metin editörü), `top`, opsiyonel `snake`.
@@ -495,4 +495,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **8 yazıldı, kartta denenmedi** (Aşama 8: VFS + devfs + procfs + `kmem_alloc`; PC testleri PASS 181 kontrol, kart derlemesi hatasız, karta yükleme ve monitör doğrulaması bekliyor 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **8 kartta ölçüldü, monitör onayı bekliyor** (Aşama 8: VFS + devfs + procfs + `kmem_alloc`; PC testleri PASS 181 kontrol, kartta ktest 13/13 PASS, `cat /proc/tasks` ve `echo on > /dev/led_blue` ST-LINK ölçümüyle çalışıyor, ekran ve LED için kullanıcı onayı bekliyor 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

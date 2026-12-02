@@ -421,3 +421,9 @@ monıtorde gordum klavye harflerını
 aşama 8'in planını çıkar ve uygula
 ~~~~
 
+## #066 — 2026-12-02 13:35:26 (oturum 0d869941)
+
+~~~~text
+kapattım yükle
+~~~~
+
