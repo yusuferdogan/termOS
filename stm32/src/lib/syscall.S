@@ -44,6 +44,9 @@
         SYSCALL sys_sync,      SYSNO_SYNC
         SYSCALL sys_tty_mode,  SYSNO_TTY_MODE
         SYSCALL sys_uptime_ms, SYSNO_UPTIME_MS
+        SYSCALL sys_reboot,    SYSNO_REBOOT
+        SYSCALL sys_panic,     SYSNO_PANIC
+        SYSCALL sys_poll,      SYSNO_POLL
 
 /* void sys_exit(void) — donmez. Kullanici gorevinin giris fonksiyonu donerse
  * de buraya gelinir (os_task_create LR'ye bu adresi koyar). */

@@ -597,6 +597,19 @@ int vfs_fd_type(uint32_t task, int fd)
     return f == 0 ? -E_BADF : (int)f->type;
 }
 
+int vfs_poll(uint32_t task, int fd, uint32_t timeout_ms)
+{
+    file_t *f = get_file(task, fd);
+
+    if (f == 0) {
+        return -E_BADF;
+    }
+    if (f->type != FS_TYPE_DEV || f->ops->poll == 0) {
+        return 1;                       /* dosya ve klasor okumasi hic bekletmez */
+    }
+    return f->ops->poll(f->ino, timeout_ms);
+}
+
 int vfs_mkdir(uint32_t task, const char *path)
 {
     char abs[FS_PATH_MAX];

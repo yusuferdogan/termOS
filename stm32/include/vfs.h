@@ -45,6 +45,8 @@ typedef struct vfs_ops {
     int (*unlink)(uint32_t dir, const char *name);
     /* ayni dosya sistemi icinde tasir / yeniden adlandirir; hedef varsa -E_EXIST */
     int (*rename)(uint32_t old_dir, const char *old_name, uint32_t new_dir, const char *new_name);
+    /* aygit: okunacak veri gelene kadar en fazla timeout_ms bekler; 1 hazir, 0 sure doldu (0 = yok: hep hazir) */
+    int (*poll)(uint32_t ino, uint32_t timeout_ms);
 } vfs_ops_t;
 
 void vfs_init(void);                    /* mount tablosunu bosaltir, "/" yi kurar, gorevleri sifirlar */
@@ -64,6 +66,7 @@ int  vfs_mkdir(uint32_t task, const char *path);
 int  vfs_unlink(uint32_t task, const char *path);                       /* acik dosya silinmez: -E_BUSY */
 int  vfs_rename(uint32_t task, const char *old_path, const char *new_path);
 int  vfs_fd_type(uint32_t task, int fd);                                /* FS_TYPE_* ya da -E_BADF */
+int  vfs_poll(uint32_t task, int fd, uint32_t timeout_ms);              /* 1 okunabilir, 0 sure doldu; dosyalar hep 1 */
 int  vfs_chdir(uint32_t task, const char *path);
 int  vfs_getcwd(uint32_t task, char *buf, uint32_t n);                  /* yolun boyu */
 

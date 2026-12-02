@@ -136,6 +136,7 @@ gpu_wait_ready_impl:
  *   Bozar   : r1-r3
  */
         .section .text.gpu_clear_impl, "ax", %progbits
+        .global gpu_clear_impl          /* kilitsiz: yalnizca kernel/panic.S */
         .type   gpu_clear_impl, %function
         .thumb_func
 gpu_clear_impl:
@@ -239,6 +240,7 @@ gpu_putc_at_impl:
  *   Bozar   : r0-r3
  */
         .section .text.gpu_cursor_impl, "ax", %progbits
+        .global gpu_cursor_impl         /* kilitsiz: yalnizca kernel/panic.S */
         .type   gpu_cursor_impl, %function
         .thumb_func
 gpu_cursor_impl:
@@ -264,6 +266,7 @@ gpu_cursor_impl:
  *   Bozar   : r0-r3
  */
         .section .text.gpu_write_impl, "ax", %progbits
+        .global gpu_write_impl          /* kilitsiz: yalnizca kernel/panic.S */
         .type   gpu_write_impl, %function
         .thumb_func
 gpu_write_impl:

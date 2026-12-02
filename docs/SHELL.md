@@ -56,13 +56,19 @@ klavyeden yazılmış gibi çalıştırır. Açılışta `/etc/rc` kendiliğinde
 | `mv eski yeni` | taşı, yeniden adlandır (hedef varsa hata) |
 | `sh dosya` | betik çalıştırır |
 | `edit dosya` | tam ekran metin editörü (`docs/EDIT.md`) |
+| `top` | canlı görev listesi ve %CPU; `q` çıkar (`docs/PANIC.md` bölüm 4) |
+| `reboot` | dosya sistemini kaydeder ve kartı yeniden başlatır |
+| `panic` | bilerek hata oluşturur: panik ekranı (kaydetmez; çıkış RESET düğmesi) |
 | `sync` | dosya sistemini flash'a kaydeder |
 | `df`, `ps`, `free`, `uptime` | `/proc/fs`, `/proc/tasks`, `/proc/meminfo`, `/proc/uptime` dosyalarını basar |
 | `led [renk on\|off]` | kart LED'leri (`yesil`, `turuncu`, `kirmizi`, `mavi`); boşsa durumları |
 | `color [renk]` | yazı rengi; boşsa renk listesi |
 | `clear` | ekranı temizler |
 
-Henüz yazılmamış olanlar tabloda durur ve "henüz yazılmadı" der: `top`, `panic`, `reboot` (Aşama 13), `cube` (Aşama 14), `accel`.
+Henüz yazılmamış olanlar tabloda durur ve "henüz yazılmadı" der: `cube` (Aşama 14), `accel`.
+
+`edit`, `top`, `reboot` ve `panic` yalnızca klavyeden çalışır: betik içinden ya da
+yönlendirmeyle çalışmazlar (`/etc/rc` içindeki bir `reboot` kartı sonsuz döngüye sokardı).
 
 Yeni komut eklemek: bir `cmd_*` fonksiyonu yaz, `commands[]` tablosuna bir
 satır ekle (ad, kullanım, açıklama, fonksiyon, en az / en çok argüman).

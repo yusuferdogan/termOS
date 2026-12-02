@@ -88,7 +88,7 @@ $(BUILD)/test_snapshot.exe: tests/test_snapshot.c src/fs/snapshot.c src/fs/termf
 	@mkdir -p $(BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) tests/test_snapshot.c src/fs/snapshot.c src/fs/termfs.c src/vfs/vfs.c -o $@
 
-SHELL_PORTABLE := src/apps/shell.c src/apps/lineedit.c src/apps/edit.c src/lib/errtext.c src/lib/fmt.c src/vfs/vfs.c src/vfs/devfs.c src/fs/termfs.c $(TTY_PORTABLE)
+SHELL_PORTABLE := src/apps/shell.c src/apps/lineedit.c src/apps/edit.c src/apps/top.c src/lib/errtext.c src/lib/fmt.c src/vfs/vfs.c src/vfs/devfs.c src/fs/termfs.c $(TTY_PORTABLE)
 
 $(BUILD)/test_shell.exe: tests/test_shell.c tests/host_env.h $(SHELL_PORTABLE) $(wildcard include/*.h)
 	@mkdir -p $(BUILD)
@@ -98,13 +98,18 @@ $(BUILD)/test_edit.exe: tests/test_edit.c tests/host_env.h $(SHELL_PORTABLE) $(w
 	@mkdir -p $(BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) tests/test_edit.c $(SHELL_PORTABLE) -o $@
 
-test: $(BUILD)/test_tty.exe $(BUILD)/test_vfs.exe $(BUILD)/test_termfs.exe $(BUILD)/test_snapshot.exe $(BUILD)/test_shell.exe $(BUILD)/test_edit.exe
+$(BUILD)/test_top.exe: tests/test_top.c tests/host_env.h $(SHELL_PORTABLE) $(wildcard include/*.h)
+	@mkdir -p $(BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) tests/test_top.c $(SHELL_PORTABLE) -o $@
+
+test: $(BUILD)/test_tty.exe $(BUILD)/test_vfs.exe $(BUILD)/test_termfs.exe $(BUILD)/test_snapshot.exe $(BUILD)/test_shell.exe $(BUILD)/test_edit.exe $(BUILD)/test_top.exe
 	$(BUILD)/test_tty.exe
 	$(BUILD)/test_vfs.exe
 	$(BUILD)/test_termfs.exe
 	$(BUILD)/test_snapshot.exe
 	$(BUILD)/test_shell.exe
 	$(BUILD)/test_edit.exe
+	$(BUILD)/test_top.exe
 
 clean:
 	rm -rf $(BUILD)

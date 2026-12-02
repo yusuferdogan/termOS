@@ -153,7 +153,15 @@ static int dev_stat(uint32_t ino, struct sys_stat *st)
     return 0;
 }
 
+static int dev_poll(uint32_t ino, uint32_t timeout_ms)
+{
+    if (ino != DEVFS_ROOT && ino <= NODE_COUNT && nodes[ino - 1].kind == DEV_TTY) {
+        return tty_poll(timeout_ms);
+    }
+    return 1;
+}
+
 const vfs_ops_t devfs_ops = {
     .lookup = dev_lookup, .read = dev_read, .write = dev_write,
-    .readdir = dev_readdir, .stat = dev_stat,
+    .readdir = dev_readdir, .stat = dev_stat, .poll = dev_poll,
 };

@@ -131,6 +131,25 @@
 .equ SCB_ICSR_PENDSVSET, (1 << 28)      /* PendSV'yi beklemeye al */
 .equ SCB_SHPR3,         0xE000ED20      /* PM0214 4.4.8 [23:16] PendSV, [31:24] SysTick onceligi */
 .equ SCB_SHPR3_LOWEST,  0xF0F00000      /* ikisi de en dusuk oncelik (F407: 4 bit) */
+.equ SCB_AIRCR,         0xE000ED0C      /* PM0214 4.4.5 uygulama kesme / reset kontrol (bolum no dogrulanmadi) */
+.equ SCB_AIRCR_SYSRESET, 0x05FA0004     /* VECTKEY (0x05FA << 16) | SYSRESETREQ (bit 2): sistemi resetle */
+.equ SCB_CFSR,          0xE000ED28      /* PM0214 4.4.10 hata durumu: MMFSR [7:0], BFSR [15:8], UFSR [31:16] */
+.equ SCB_CFSR_IACCVIOL,    (1 << 0)
+.equ SCB_CFSR_DACCVIOL,    (1 << 1)
+.equ SCB_CFSR_IBUSERR,     (1 << 8)
+.equ SCB_CFSR_PRECISERR,   (1 << 9)
+.equ SCB_CFSR_IMPRECISERR, (1 << 10)
+.equ SCB_CFSR_UNSTKERR,    (1 << 11)
+.equ SCB_CFSR_STKERR,      (1 << 12)
+.equ SCB_CFSR_UNDEFINSTR,  (1 << 16)
+.equ SCB_CFSR_INVSTATE,    (1 << 17)
+.equ SCB_CFSR_INVPC,       (1 << 18)
+.equ SCB_CFSR_NOCP,        (1 << 19)
+.equ SCB_CFSR_UNALIGNED,   (1 << 24)
+.equ SCB_CFSR_DIVBYZERO,   (1 << 25)
+.equ SCB_HFSR,          0xE000ED2C      /* PM0214 4.4.14 HardFault durumu: bit 30 FORCED (bolum no dogrulanmadi) */
+.equ SCB_MMFAR,         0xE000ED34      /* PM0214 4.4.15 bellek yonetimi hata adresi (bolum no dogrulanmadi) */
+.equ SCB_BFAR,          0xE000ED38      /* PM0214 4.4.16 veri yolu hata adresi (bolum no dogrulanmadi) */
 .equ SCB_CPACR,         0xE000ED88      /* PM0214 4.6.1 yardimci islemci erisimi */
 .equ SCB_CPACR_FPU,     (0xF << 20)     /* CP10 + CP11 tam erisim */
 /* Cevrim sayaci (ARMv7-M Architecture Reference Manual C1.6.5 DEMCR, C1.8 DWT).

@@ -45,7 +45,9 @@ static const char *state_name(uint32_t state)
 
 static void gen_tasks(strbuf_t *sb)
 {
-    sb_puts(sb, "NO  AD            DURUM     ONC  YIGIN (kullanilan/toplam)\n");
+    char num[12];
+
+    sb_puts(sb, "NO  AD            DURUM     ONC  YIGIN        CPU(ms)\n");
     for (uint32_t i = 0; i < OS_MAX_TASKS; i++) {
         uint32_t state = k_tasks[i].state;
 
@@ -60,7 +62,9 @@ static void gen_tasks(strbuf_t *sb)
         sb_puts(sb, "  ");
         sb_u32_pad(sb, os_task_stack_used(i), 5, ' ');
         sb_putc(sb, '/');
-        sb_u32(sb, k_tasks[i].stack_size);
+        (void)fmt_u32(k_tasks[i].stack_size, num);
+        sb_field(sb, num, 5);
+        sb_u32_pad(sb, k_task_ticks[i], 10, ' ');       /* tick basina ornekleme: 1 ms'den kisa isler gorunmez */
         sb_putc(sb, '\n');
     }
 }

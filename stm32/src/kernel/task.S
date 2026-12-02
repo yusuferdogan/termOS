@@ -50,11 +50,13 @@
         .global k_ticks
         .global k_started
         .global k_stack_fault
+        .global k_task_ticks
 k_tasks:        .space  OS_MAX_TASKS * TCB_SIZE /* gorev tablosu */
 k_current:      .space  4       /* calisan gorevin TCB adresi */
 k_ticks:        .space  4       /* acilistan beri gecen tick (ms) */
 k_started:      .space  4       /* os_start cagrildi mi */
 k_stack_fault:  .space  4       /* yigini tasan gorevin numarasi + 1 (0 = yok) */
+k_task_ticks:   .space  OS_MAX_TASKS * 4        /* gorev basina: calisirken gecen tick sayisi (top) */
 
         .section .ccm_bss.k_idle_stack, "aw", %nobits
         .balign 8
@@ -169,6 +171,9 @@ os_task_create:
         bic     r8, r8, #7              /* r8 = yigin tepesi (8'e hizali) */
         ubfx    r5, r2, #OS_TASK_USER_BIT, #1   /* r5 = 1: kullanici gorevi (boyut artik gerekmez) */
         and     r2, r2, #OS_PRIO_HIGH   /* oncelik 0..3 (k_rr_last dizisinin boyu) */
+        ldr     r12, =k_task_ticks
+        mov     lr, #0
+        str     lr, [r12, r7, lsl #2]   /* yuva yeniden kullaniliyorsa sayac sifirdan baslar */
         ldr     r12, =STACK_FILL
         mov     lr, r4
 3:      str     r12, [lr], #4

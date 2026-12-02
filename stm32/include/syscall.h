@@ -31,5 +31,10 @@ int      sys_chdir(const char *path);
 int      sys_getcwd(char *buf, uint32_t n);                /* yolun boyu */
 int      sys_tty_mode(uint32_t mode);                      /* TTY_MODE_* */
 uint32_t sys_uptime_ms(void);
+int      sys_reboot(void);                                 /* kartta donmez: islemci resetlenir (once sys_sync!) */
+int      sys_panic(void);                                  /* kartta donmez: bilerek hata olusturur, panik ekrani */
+/* fd'den okumak beklemeden mumkun mu: 1 evet, 0 sure doldu. timeout_ms: 0 = hic bekleme,
+ * 0xFFFFFFFF = suresiz. Yalnizca /dev/tty bekletir; diger dosyalar hep 1 doner. */
+int      sys_poll(int fd, uint32_t timeout_ms);
 
 #endif /* SYSCALL_H */

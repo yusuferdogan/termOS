@@ -493,3 +493,15 @@ hepsini denedim oldu
 aşama 12 planla uygula
 ~~~~
 
+## #078 — 2026-12-02 15:24:40 (oturum 0d869941)
+
+~~~~text
+hepsini denedim oldu, aşama 13 planla uygula
+~~~~
+
+## #079 — 2026-12-02 15:41:02 (oturum 0d869941)
+
+~~~~text
+kapattım
+~~~~
+

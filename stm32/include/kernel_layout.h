@@ -188,7 +188,10 @@
 #define SYSNO_SYNC            16
 #define SYSNO_TTY_MODE        17
 #define SYSNO_UPTIME_MS       18
-#define SYSNO_COUNT           19
+#define SYSNO_REBOOT          19
+#define SYSNO_PANIC           20
+#define SYSNO_POLL            21
+#define SYSNO_COUNT           22
 
 /* Hata kodlari: sistem cagrilari basarisizlikta bunlarin EKSILISINI dondurur
  * (sayilar Linux'takilerle ayni). */

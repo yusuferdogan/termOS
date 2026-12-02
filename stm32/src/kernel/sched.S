@@ -113,6 +113,7 @@ k_sched_pick:
  *   - k_ticks'i artirir
  *   - uyuyan ve sureli bekleyen gorevlerin sayaclarini azaltir; sifira
  *     ulasani READY yapar (sureli beklemede TCB_MSG = 1: zaman asimi)
+ *   - calisan gorevin CPU sayacini (k_task_ticks) artirir
  *   - calisan gorevin zaman dilimini azaltir
  *   - bir gorev uyandiysa ya da dilim bittiyse PendSV'yi beklemeye alir
  *   Bozar: r0-r3, r12 (islemci zaten sakladi)
@@ -155,9 +156,16 @@ SysTick_Handler:
         subs    r1, r1, #1
         bne     1b
 
-        /* zaman dilimi */
+        /* CPU hesabi: bu tick, o anda calisan gorevin hanesine yazilir (ornekleme) */
         ldr     r0, =k_current
         ldr     r0, [r0]
+        ldrb    r1, [r0, #TCB_ID]
+        ldr     r2, =k_task_ticks
+        ldr     r3, [r2, r1, lsl #2]
+        adds    r3, r3, #1
+        str     r3, [r2, r1, lsl #2]
+
+        /* zaman dilimi (r0 = calisan gorevin TCB'si) */
         ldrb    r1, [r0, #TCB_SLICE]
         cbz     r1, 5f
         subs    r1, r1, #1

@@ -110,6 +110,33 @@ int tty_read(char *buf, uint32_t n)
     return (int)got;
 }
 
+int tty_poll(uint32_t timeout_ms)
+{
+    uint32_t start = os_uptime_ms();
+    int ready;
+
+    (void)os_mutex_lock(&in_lock);
+    for (;;) {
+        uint32_t passed;
+        int c;
+
+        if (ldisc_ready(&ld)) {
+            ready = 1;
+            break;
+        }
+        passed = os_uptime_ms() - start;
+        c = kbd_getc(passed < timeout_ms ? timeout_ms - passed : OS_NO_WAIT);
+        if (c <= 0) {
+            ready = 0;                  /* sure doldu */
+            break;
+        }
+        tty_stat_keys++;
+        ldisc_input(&ld, (uint8_t)c);   /* kanonik kipte satir tamamlanana kadar hazir sayilmaz */
+    }
+    (void)os_mutex_unlock(&in_lock);
+    return ready;
+}
+
 int tty_set_mode(uint32_t mode)
 {
     int r;

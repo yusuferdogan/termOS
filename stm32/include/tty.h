@@ -16,6 +16,7 @@ int  tty_write(const char *buf, uint32_t n);    /* n doner; ANSI dizileri yoruml
 void tty_puts(const char *str);                 /* 0 ile biten yazi */
 int  tty_read(char *buf, uint32_t n);           /* veri gelene kadar bekler; okunan bayt sayisi */
 int  tty_set_mode(uint32_t mode);               /* TTY_MODE_*; 0 ya da -E_INVAL */
+int  tty_poll(uint32_t timeout_ms);             /* 1: tty_read beklemeden doner; 0: sure doldu */
 
 /* ST-LINK ile okunabilen sayaclar */
 extern volatile uint32_t tty_stat_keys;         /* satir disiplinine verilen tus sayisi */

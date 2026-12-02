@@ -809,6 +809,43 @@ static int test_flash(void)
     return 1;
 }
 
+/* 16: sys_poll (sureli tus bekleme) ve gorev basina CPU sayaci (top bunlari kullanir).
+ * Panik ekrani ve reboot burada SINANMAZ: ikisi de sistemi durdurur. */
+static int test_poll_cpu(void)
+{
+    uint32_t me = os_current_id();
+    uint32_t t0;
+    uint32_t dt;
+    uint32_t idle0;
+    uint32_t mine0;
+    int fd;
+
+    CHECK(sys_poll(7, 0) == -E_BADF);
+    CHECK(sys_poll(-1, 0) == -E_BADF);
+    fd = sys_open("/dev/null", O_RDONLY);
+    CHECK(fd >= 0);
+    CHECK(sys_poll(fd, 1000) == 1);             /* tty disindakiler bekletmez */
+    CHECK(sys_close(fd) == 0);
+
+    t0 = os_uptime_ms();
+    CHECK(sys_poll(0, 0) == 0);                 /* tus yok, bekleme yok */
+    CHECK(os_uptime_ms() - t0 <= 1);
+    CHECK(sys_poll(0, 30) == 0);                /* tus yok: 30 ms sonra doner */
+    dt = os_uptime_ms() - t0;
+    CHECK(dt >= 29 && dt <= 36);
+
+    idle0 = k_task_ticks[0];                    /* 0 numarali gorev: idle */
+    mine0 = k_task_ticks[me];
+    os_sleep(50);                               /* uyurken zaman idle'a yazilir */
+    CHECK(k_task_ticks[0] - idle0 >= 40 && k_task_ticks[0] - idle0 <= 51);
+    CHECK(k_task_ticks[me] - mine0 <= 2);
+    t0 = os_uptime_ms();
+    while (os_uptime_ms() - t0 < 30) {          /* mesgul beklerken bu goreve yazilir */
+    }
+    CHECK(k_task_ticks[me] - mine0 >= 25 && k_task_ticks[me] - mine0 <= 34);
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -828,6 +865,7 @@ static const struct {
     { "dosya sistemi (VFS)", test_vfs  },
     { "TermFS",             test_termfs },
     { "flash korumalari",   test_flash },
+    { "sureli bekleme, CPU", test_poll_cpu },
 };
 
 /* Adi yazar ve KT_NAME_WIDTH sutuna kadar noktayla doldurur. */

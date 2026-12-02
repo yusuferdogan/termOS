@@ -268,6 +268,7 @@ Sonuçlar ekrana yazılır ve `ktest_result[]` dizisinde durur.
 | dosya sistemi (VFS) | gerçek `/dev` ve `/proc` üzerinde `svc` yolundan: `/proc/uptime` saati tutuyor, `/proc/tasks` görev adlarını içeriyor, `/dev/led_blue` LED'i gerçekten değiştiriyor, hata kodları, işaretçi denetimi, `chdir`/göreli yol, `readdir`, fd tablosunun dolması |
 | TermFS | kartta, gerçek görüntü üzerinde: açılış dosyaları, klasör + blok sınırını aşan dosya, ekleme, taşıma, açık dosyanın ve mount noktasının silinememesi, işaretçi denetimi; sonunda disk başladığı duruma dönüyor ve `termfs_check()` temiz |
 | flash korumaları | `flash_erase_sector` ve `flash_write` izin verilmeyen sektör, adres, hizasız ve taşan istekleri reddediyor, kod yerinde duruyor; çevrim sayacı ilerliyor. Flash'a **yazmaz** (her açılışta sektörü yıpratmamak için) |
+| süreli bekleme, CPU | `sys_poll`: geçersiz fd, tty dışı aygıt beklemiyor, tuş yokken 30 ms sonra 0 dönüyor; `k_task_ticks`: uyurken zaman idle'a, meşgul beklerken çağıran göreve yazılıyor. Panik ekranı ve `reboot` burada **sınanmaz** (ikisi de sistemi durdurur) |
 
 Testlerin gerçekten hata yakaladığı, çekirdeğe kasıtlı hata konarak denendi
 (ayrıntı: `docs/PROMPT_LOG.md` [011]).
@@ -321,6 +322,13 @@ Ayrıcalıksız görev bir hataya düşerse (ör. sistem yazmacına yazarsa) şi
 dört LED yanar ve sistem durur.
 
 Çağrı tablosu ve numaralar: `CLAUDE.md` bölüm 2.3.1, `kernel_layout.h` (`SYSNO_*`).
+
+## 7.1 Hata istisnaları ve CPU sayacı (Aşama 13)
+
+HardFault ve benzerleri `kernel/panic.S`'ye gider: yazmaç dökümü, mavi panik
+ekranı, sistem durur. Görev başına CPU süresi `k_task_ticks` dizisinde tutulur
+(SysTick her tick'te çalışan görevin hanesini artırır). Ayrıntı ve kavramlar:
+`docs/PANIC.md`.
 
 ## 8. Bu aşamada olmayanlar
 

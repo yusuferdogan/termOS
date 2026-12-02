@@ -141,6 +141,35 @@ k_sys_yield:
         pop     {r4, pc}
 
 /*
+ * k_sys_reboot — islemciyi ve cevre birimlerini resetler (donmez)
+ *   AIRCR'ye yalnizca ayricalikli kod yazabilir; bu yuzden bir sistem cagrisi.
+ *   FPGA resetlenmez: ekran, tty yeniden kurulup temizleyene kadar eski halinde kalir.
+ */
+        .type   k_sys_reboot, %function
+        .thumb_func
+k_sys_reboot:
+        cpsid   i
+        ldr     r0, =SCB_AIRCR
+        ldr     r1, =SCB_AIRCR_SYSRESET
+        str     r1, [r0]
+        dsb
+1:      b       1b                      /* reset birkac cevrim sonra gelir */
+
+/*
+ * k_sys_panic — bilerek tanimsiz bir komut calistirir (donmez)
+ *   Gercek bir hata olusur: UsageFault -> HardFault -> kernel/panic.S.
+ *   Panik ekranindaki PC, k_panic_trigger adresini gostermelidir.
+ */
+        .global k_panic_trigger
+        .type   k_sys_panic, %function
+        .thumb_func
+k_sys_panic:
+k_panic_trigger:
+        udf     #0
+1:      b       1b
+        .ltorg
+
+/*
  * int k_user_range_ok(uint32_t addr, uint32_t len, uint32_t need_write)
  *   Sistem cagrisina verilen bir tamponun gecerli bir bellek bolgesinin
  *   tamamen icinde olup olmadigina bakar: RAM ya da CCM; yalnizca okunacaksa
@@ -213,6 +242,9 @@ k_syscall_table:
         .word   k_sys_sync              /* 16 sync() */
         .word   k_sys_tty_mode          /* 17 tty_mode(mode) */
         .word   os_uptime_ms            /* 18 uptime_ms */
+        .word   k_sys_reboot            /* 19 reboot */
+        .word   k_sys_panic             /* 20 panic */
+        .word   k_sys_poll              /* 21 poll(fd, timeout_ms)  vfs/sys_file.c */
         .if     (. - k_syscall_table) != (SYSNO_COUNT * 4)
         .error  "k_syscall_table boyu SYSNO_COUNT ile uyusmuyor"
         .endif

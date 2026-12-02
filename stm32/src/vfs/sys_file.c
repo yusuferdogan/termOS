@@ -270,3 +270,8 @@ int k_sys_tty_mode(uint32_t mode)
 {
     return tty_set_mode(mode);
 }
+
+int k_sys_poll(int fd, uint32_t timeout_ms)
+{
+    return vfs_poll(os_current_id(), fd, timeout_ms);   /* bekleyebilir: kilitsiz (k_sys_read gibi) */
+}

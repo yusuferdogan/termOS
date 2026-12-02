@@ -25,6 +25,7 @@
 #include "syscall.h"
 #include "termfs.h"
 #include "tty.h"
+#include "vfs.h"
 
 static int checks;
 static int failures;
@@ -52,6 +53,7 @@ static int failures;
 #define K_CTRLC "\x03"
 #define K_CTRLL "\x0c"
 #define K_CTRLU "\x15"
+#define K_WAIT  "\x1e"         /* tus degil: sys_poll bu noktada "sure doldu" der */
 
 /* ---------------------------------------------------------------- sahte ekran */
 static char scr[CON_ROWS][CON_COLS];
@@ -139,6 +141,24 @@ int tty_write(const char *buf, uint32_t n)
     return (int)n;
 }
 
+static uint32_t host_ms;                /* sahte saat: yalnizca sys_poll zaman asimlari ilerletir */
+static int      n_reboot;
+static int      n_panic;
+static void   (*on_wait)(void);         /* her zaman asiminda cagrilir (test /proc icerigini degistirir) */
+
+int tty_poll(uint32_t timeout_ms)
+{
+    if (*keys == K_WAIT[0]) {
+        keys++;
+        host_ms += timeout_ms;
+        if (on_wait != 0) {
+            on_wait();
+        }
+        return 0;
+    }
+    return 1;                           /* tus var ya da tuslar bitti (okuma "dosya sonu" verir) */
+}
+
 int tty_read(char *buf, uint32_t n)
 {
     if (n == 0 || *keys == '\0') {
@@ -154,7 +174,7 @@ uint32_t led_get(uint32_t led)  { return led_state[led]; }
 
 /* ---------------------------------------------------------------- sahte /proc */
 static const char *const proc_name[] = { "tasks", "uptime", "meminfo", "fs" };
-static const char *const proc_text[] = { "GOREVLER\n", "SURE\n", "BELLEK\n", "DISK\n" };
+static const char *proc_text[] = { "GOREVLER\n", "SURE\n", "BELLEK\n", "DISK\n" };     /* testler degistirebilir */
 
 static int pr_lookup(uint32_t dir, const char *name, uint32_t *ino)
 {
@@ -206,6 +226,10 @@ int sys_chdir(const char *path)                     { return vfs_chdir(T, path);
 int sys_getcwd(char *buf, uint32_t n)               { return vfs_getcwd(T, buf, n); }
 int sys_tty_mode(uint32_t mode)                     { tty_mode = mode; return 0; }
 int sys_sync(void)                                  { n_sync++; return sync_result; }
+int sys_poll(int fd, uint32_t timeout_ms)           { return vfs_poll(T, fd, timeout_ms); }
+uint32_t sys_uptime_ms(void)                        { return host_ms; }
+int sys_reboot(void)                                { n_reboot++; return 0; }      /* kartta donmez */
+int sys_panic(void)                                 { n_panic++; return 0; }       /* kartta donmez */
 
 /* ---------------------------------------------------------------- duzenek */
 static _Alignas(8) uint8_t image[TFS_IMAGE_SIZE];
@@ -229,6 +253,12 @@ static void boot(void)
     console_init(&con, &scr_ops);
     memset(led_state, 0, sizeof led_state);
     sync_result = 0;
+    n_sync = 0;
+    n_reboot = 0;
+    n_panic = 0;
+    host_ms = 0;
+    on_wait = 0;
+    proc_text[0] = "GOREVLER\n";
     cap_reset();
 }
 

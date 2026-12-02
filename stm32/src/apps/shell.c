@@ -25,6 +25,7 @@
 #include "fmt.h"
 #include "lineedit.h"
 #include "syscall.h"
+#include "top.h"
 
 #define ESC             "\x1b"
 #define SGR_RESET       ESC "[0m"
@@ -595,17 +596,71 @@ static int cmd_clear(int argc, char **argv)
     return 0;
 }
 
+/* Tam ekran calisan ya da sistemi durduran komutlar betikten ve yonlendirmeyle calismaz
+ * (/etc/rc icindeki bir "reboot" karti sonsuz donguye sokardi). 1: calisabilir. */
+static int interactive_only(const char *name)
+{
+    if (!out_is_tty || script_depth > 0) {
+        fail_msg(name, "yalnizca klavyeden, yonlendirme olmadan calisir");
+        return 0;
+    }
+    return 1;
+}
+
 static int cmd_edit(int argc, char **argv)
 {
     int r;
 
     (void)argc;
-    if (!out_is_tty || script_depth > 0) {
-        fail_msg("edit", "yalnizca klavyeden, yonlendirme olmadan calisir");
+    if (!interactive_only("edit")) {
         return -E_INVAL;
     }
     r = edit_main(argv[1]);             /* kullanici cikana kadar donmez */
     return r < 0 ? fail(argv[1], r) : 0;
+}
+
+static int cmd_top(int argc, char **argv)
+{
+    int r;
+
+    (void)argc;
+    (void)argv;
+    if (!interactive_only("top")) {
+        return -E_INVAL;
+    }
+    r = top_main();                     /* q'ya basilana kadar donmez */
+    return r < 0 ? fail("/proc/tasks", r) : 0;
+}
+
+/* Once dosya sistemini kaydeder: reset RAM'deki degisiklikleri siler. */
+static int cmd_reboot(int argc, char **argv)
+{
+    int r;
+
+    (void)argc;
+    (void)argv;
+    if (!interactive_only("reboot")) {
+        return -E_INVAL;
+    }
+    out("Dosya sistemi kaydediliyor, sonra yeniden baslatilacak...\n");
+    r = sys_sync();
+    if (r < 0) {
+        fail_msg("reboot", "kaydedilemedi, yeniden baslatilmadi (RESET dugmesi kaydetmeden baslatir)");
+        return r;
+    }
+    return sys_reboot();                /* kartta donmez */
+}
+
+/* Bilerek hata olusturur (cekirdekte tanimsiz komut): panik ekranini gosterir.
+ * Gercek bir cokme gibidir: kaydedilmemis dosya degisiklikleri kaybolur. */
+static int cmd_panic(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    if (!interactive_only("panic")) {
+        return -E_INVAL;
+    }
+    return sys_panic();                 /* kartta donmez */
 }
 
 /* Henuz yazilmamis komutlar: adlari tabloda durur ki "help" yol haritasini gostersin. */
@@ -711,9 +766,9 @@ static const command_t commands[] = {
     { "color",  "[renk]",           "yazi rengini secer (bos: liste)",          cmd_color, 0, 1 },
     { "clear",  "",                 "ekrani temizler (Ctrl+L de olur)",         cmd_clear, 0, 0 },
     { "edit",   "dosya",            "metin editoru (Ctrl+S kaydet, Ctrl+Q cik)", cmd_edit,  1, 1 },
-    { "top",    "",                 "canli gorev listesi (Asama 13'te)",        cmd_later, 0, 7 },
-    { "panic",  "",                 "panik ekranini dener (Asama 13'te)",       cmd_later, 0, 7 },
-    { "reboot", "",                 "yeniden baslatir (Asama 13'te)",           cmd_later, 0, 7 },
+    { "top",    "",                 "canli gorev listesi ve %CPU (q: cikis)",   cmd_top,   0, 0 },
+    { "reboot", "",                 "kaydeder ve yeniden baslatir",             cmd_reboot, 0, 0 },
+    { "panic",  "",                 "bilerek hata olusturur: panik ekrani",     cmd_panic, 0, 0 },
     { "cube",   "[-w]",             "donen 3B kup (Asama 14'te)",               cmd_later, 0, 7 },
     { "accel",  "",                 "ivmeolcer (surucusuyle birlikte)",         cmd_later, 0, 7 },
 };

@@ -41,6 +41,7 @@ _Static_assert(sizeof(os_tcb_t)               == TCB_SIZE,       "TCB_SIZE");
 
 extern const volatile os_tcb_t  k_tasks[OS_MAX_TASKS];
 extern const volatile uint32_t  k_stack_fault;  /* yigini tasan gorev + 1; 0 = yok */
+extern const volatile uint32_t  k_task_ticks[OS_MAX_TASKS];     /* gorevin calisirken gecirdigi tick (ms) sayisi */
 
 /* ---- senkronizasyon nesneleri ---- */
 typedef struct { uint32_t owner; } os_mutex_t;                  /* 0 = serbest */
@@ -105,7 +106,7 @@ typedef struct {
 void ktest_regs_worker(void *arg);      /* arg: ktest_regs_arg_t * */
 
 /* ---- apps/ktest.c ---- */
-#define KTEST_COUNT     15
+#define KTEST_COUNT     16
 #define KTEST_NOT_RUN   0
 #define KTEST_PASS      1
 #define KTEST_FAIL      2

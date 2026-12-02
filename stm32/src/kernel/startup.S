@@ -114,8 +114,8 @@ Reset_Handler:
 /* ------------------------------------------------------------------------ */
 /*
  * Default_Handler — beklenmeyen istisna / kesme
- * Dort LED'i (PD12..PD15) yakar ve sonsuz donguye girer. LED surucusune
- * guvenmez; GPIOD'yi kendisi acar (surucu henuz kurulmamis olabilir).
+ * Dort LED'i (PD12..PD15) yakar ve sonsuz donguye girer.
+ * (HardFault ve benzerleri buraya degil kernel/panic.S'ye gider.)
  */
         .section .text.Default_Handler, "ax", %progbits
         .global Default_Handler
@@ -123,6 +123,22 @@ Reset_Handler:
         .thumb_func
 Default_Handler:
         cpsid   i
+        bl      k_leds_all_on
+1:      b       1b
+        .size   Default_Handler, . - Default_Handler
+        .ltorg
+
+/*
+ * void k_leds_all_on(void)
+ *   Dort LED'i (PD12..PD15) yakar. LED surucusune guvenmez; GPIOD'yi kendisi
+ *   acar. Default_Handler ve panik ekrani (kernel/panic.S) kullanir.
+ *   Bozar: r0-r1. Yigin kullanmaz. Kesme: guvenli.
+ */
+        .section .text.k_leds_all_on, "ax", %progbits
+        .global k_leds_all_on
+        .type   k_leds_all_on, %function
+        .thumb_func
+k_leds_all_on:
         ldr     r0, =RCC_BASE
         ldr     r1, [r0, #RCC_AHB1ENR]
         orr     r1, r1, #RCC_AHB1ENR_GPIODEN
@@ -135,8 +151,8 @@ Default_Handler:
         str     r1, [r0, #GPIO_MODER]
         mov     r1, #0xF000             /* PD12..PD15 = 1 */
         str     r1, [r0, #GPIO_BSRR]
-1:      b       1b
-        .size   Default_Handler, . - Default_Handler
+        bx      lr
+        .size   k_leds_all_on, . - k_leds_all_on
         .ltorg
 
 /* Adi olan cekirdek istisnalari: baska yerde tanimlanmazsa Default_Handler */

@@ -241,8 +241,8 @@ static void test_misc(void)
     CHECK(ex("help mv") == 0 && says("eski yeni") && !says("mkdir"));
     CHECK(ex("help yok") == -E_NOENT);
     CHECK(ex("help > /h.txt") == 0 && ex("cat /h.txt") == 0 && says("reboot") && !says("\x1b"));
-    CHECK(ex("panic") == -E_NOSYS && says("henuz yazilmadi"));
-    CHECK(ex("cube -w") == -E_NOSYS && ex("reboot") == -E_NOSYS && ex("top") == -E_NOSYS);
+    CHECK(ex("accel") == -E_NOSYS && says("henuz yazilmadi"));
+    CHECK(ex("cube -w") == -E_NOSYS);
     CHECK(ex("clear") == 0 && strcmp(cap, "\x1b[2J\x1b[H") == 0);
     CHECK(ex("clear > /c") == 0 && file_is("/c", ""));
 }
