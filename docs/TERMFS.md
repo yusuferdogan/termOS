@@ -1,4 +1,4 @@
-# TermFS: kendi dosya sistemimiz (Aşama 9)
+# TermFS: kendi dosya sistemimiz (Aşama 9–10)
 
 Kaynak: `stm32/src/fs/termfs.c` (taşınabilir C), `stm32/include/termfs.h`.
 PC testleri: `stm32/tests/test_termfs.c` (`make test`).
@@ -9,8 +9,8 @@ PC testleri: `stm32/tests/test_termfs.c` (`make test`).
 **Disk görüntüsü.** TermFS'in "diski" RAM'de 48 KB'lık düz bir bayt dizisidir
 (kartta CCM RAM'in başı, `0x10000000`). Dosya sistemi bu diziye belirli bir
 düzenle yazılmış sayılardan ibarettir. Diziyi bayt bayt başka bir yere
-kopyalarsan aynı dosya sistemini elde edersin; Aşama 10'daki flash kaydı
-(snapshot) tam olarak bunu yapacak.
+kopyalarsan aynı dosya sistemini elde edersin; flash kaydı (snapshot, bölüm 5)
+tam olarak bunu yapar.
 
 **Blok.** Görüntü 512 baytlık 96 bloğa bölünür. Dosyalar blok blok yer tutar:
 1 baytlık dosya da 1 blok (512 bayt) harcar.
@@ -96,12 +96,77 @@ bozulurdu. Tek istisna aygıt dosyalarında okuma/yazma: klavyeyi bekleyen bir
 /home/readme.txt
 ```
 
-## 5. Bu aşamada olmayanlar
+## 5. Kalıcılık: flash snapshot (Aşama 10)
 
-- **Kalıcılık.** Görüntü her açılışta baştan formatlanır; reset atınca
-  dosyalar gider. Flash snapshot, `sync` ve bozuk kayıttan kurtulma Aşama 10'da.
-  `termfs_generation()` (her değişiklikte artan sayaç) o aşamanın "kirli mi?"
-  sorusu için şimdiden var.
-- **Güç kesintisine dayanıklılık.** İşlemler RAM'de olduğu için yarım kalmış
-  bir yazma kalıcı zarar vermez; asıl mesele snapshot'ın yarım yazılmasıdır (Aşama 10).
+Kaynak: `src/fs/snapshot.c` (taşınabilir mantık), `src/fs/persist.c` (kart
+tarafı, otomatik kayıt görevi), `src/drivers/flash.S` (sürücü).
+PC testleri: `tests/test_snapshot.c`.
+
+**Fikir.** Dosya sistemi RAM'de yaşar; kalıcı olması için 48 KB'lık görüntünün
+tamamı flash'a kopyalanır. Buna *snapshot* (anlık görüntü) diyoruz. Açılışta
+flash'taki son snapshot RAM'e geri kopyalanır.
+
+**Flash'ın iki kuralı** işi zorlaştırır:
+1. Yazmak bitleri yalnızca 1'den 0'a çevirebilir. Bir baytı yeniden 0xFF
+   yapmanın tek yolu **128 KB'lık sektörün tamamını silmektir**.
+2. Silme ~1–2 saniye sürer ve bu sırada flash okunamaz. Kod da flash'ta
+   olduğu için işlemci bekler: **bütün sistem silme bitene kadar durur**
+   (görüntü FPGA'da üretildiği için ekran bozulmaz). Her sektör ~10 bin kez
+   silinebilir.
+
+**İki yuva.** Tek yuva olsaydı, eski kaydı silip yenisini yazarken elektrik
+kesilirse elde hiçbir şey kalmazdı. Bu yüzden iki sektör kullanılır (10:
+`0x080C0000`, 11: `0x080E0000`) ve yeni kayıt **her zaman eski olanın üstüne**
+yazılır; en yeni sağlam kayda dokunulmaz.
+
+```
+ yuva düzeni:   ofset 0   başlık {magic "TSNP", sıra no, uzunluk, CRC32}
+                ofset 16  görüntü (49152 bayt)
+
+ sync adımları: 1. eski yuvayı sil
+                2. görüntüyü yaz
+                3. geri oku, RAM'dekiyle karşılaştır
+                4. başlığı yaz  ← kayıt ancak bu anda geçerli olur
+                5. başlığı geri oku, denetle
+```
+
+**CRC32** görüntünün 32 bitlik "parmak izi"dir: tek bit değişse bile farklı
+çıkar. Başlık en son yazıldığı ve CRC'yi taşıdığı için yarım kalmış bir yuvada
+ya başlık yoktur ya da CRC tutmaz; açılışta geçersiz sayılır.
+
+**Açılış.** İki yuvanın başlığı ve CRC'si denetlenir, sıra numarası büyük olan
+yüklenir. Ardından `termfs_check()` çalışır; CRC'si doğru ama içi tutarsız bir
+görüntü reddedilir ve öteki yuvaya bakılır. İkisi de geçersizse dosya sistemi
+formatlanır ve ilk açılış dosyaları oluşturulur.
+
+**Ne zaman kaydedilir.**
+- `sync` komutu (`sys_sync`): hemen.
+- Kendiliğinden: görüntü değiştiyse ve son değişiklikten beri 30 saniye
+  geçtiyse (`sync` görevi saniyede bir bakar). Bekleme, art arda yazmalarda
+  flash'ı her seferinde silmemek içindir.
+- Görüntünün CRC'si son kayıtla aynıysa hiçbir şey yazılmaz. Silinen bloklar
+  sıfırlandığı için bir dosyayı oluşturup silmek görüntüyü bayt bayt eski
+  haline getirir; açılıştaki ktest bu yüzden flash'a yazdırmaz.
+
+**Kayıt sırasında** ekranın sağ üst köşesinde `[SYNC]` görünür ve turuncu LED
+yanar. Ayrı bir durum satırı olmadığı için işaret konsolun ilk satırının son 6
+hücresine yazılır ve sonra boşlukla silinir. Süre `cat /proc/fs` çıktısında
+(`son kayit ... ms`), işlemcinin çevrim sayacıyla ölçülür. Silme sırasında
+SysTick kesmeleri kaçtığı için `uptime` her kayıtta ~1–2 s geri kalır.
+
+**Koruma.** `flash.S` yalnızca sektör 10 ve 11'i siler, yalnızca
+`0x080C0000–0x080FFFFF` aralığına yazar; başka bir sektör ya da adres
+istenirse hiçbir yazmaca dokunmadan `-1` döner. Program kodu sektör 0–9'dadır.
+
+**Bilinen sınırlar.**
+- Sıra numarası CRC'ye dahil değil: başlıktaki sıra sözcüğü bozulursa kayıt
+  yine geçerli görünür (içerik doğrudur, yalnızca "hangisi yeni" kararı
+  yanılabilir).
+- 30 saniyelik pencerede reset atılırsa son değişiklikler gider (`sync` ile
+  önlenir).
+- Her kayıt 48 KB'ın tamamını yazar; yalnızca değişen blokları yazma yok.
+
+## 6. Olmayanlar
+
 - `fsck` yalnızca bulur, onarmaz.
+- Zaman damgası, hard link, izinler yok.

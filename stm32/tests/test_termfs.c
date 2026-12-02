@@ -273,6 +273,14 @@ static void test_files(void)
     CHECK(free_blocks() == base && free_inodes() == 63);
     FSCK();
 
+    /* olusturup silmek goruntuyu bayt bayt eski haline getirir */
+    memcpy(image2, image, sizeof image);
+    CHECK(vfs_mkdir(T, "/gecici") == 0 && put("/gecici/x", pat, 3000) == 3000);
+    CHECK(vfs_rename(T, "/gecici/x", "/y") == 0 && put("/y", pat, 100) == 100);
+    CHECK(memcmp(image2, image, sizeof image) != 0);
+    CHECK(vfs_unlink(T, "/y") == 0 && vfs_unlink(T, "/gecici") == 0);
+    CHECK(memcmp(image2, image, sizeof image) == 0);
+
     /* fd tablosu doluyken O_CREAT dosya birakmaz */
     for (int i = 0; i < FS_FD_MAX; i++) {
         CHECK(vfs_open(T, "/", O_RDONLY) == i);

@@ -55,6 +55,24 @@
 /* 168 MHz, 2,7-3,6 V: 5 bekleme cevrimi (RM0090 tablo "Number of wait states").
  * LATENCY [2:0] = 5, PRFTEN [8], ICEN [9], DCEN [10] */
 .equ FLASH_ACR_168M,    (5 | (1 << 8) | (1 << 9) | (1 << 10))
+.equ FLASH_ACR_DCEN,    (1 << 10)       /* veri onbellegi acik */
+.equ FLASH_ACR_DCRST,   (1 << 12)       /* veri onbellegini sifirla (yalnizca DCEN = 0 iken) */
+/* Asagidaki ofset ve bitler ST CMSIS basligi stm32f407xx.h ile karsilastirildi (2026-12-02).
+ * RM0090'daki alt bolum numaralari (3.9.x) ayrica dogrulanmadi. */
+.equ FLASH_KEYR,        0x04            /* 3.9 anahtar yazmaci (kilidi acar) */
+.equ FLASH_SR,          0x0C            /* 3.9 durum */
+.equ FLASH_CR,          0x10            /* 3.9 kontrol */
+.equ FLASH_KEY1,        0x45670123      /* RM0090 3.9 FLASH_KEYR aciklamasi; CMSIS basliginda yok */
+.equ FLASH_KEY2,        0xCDEF89AB
+.equ FLASH_SR_BSY,      (1 << 16)       /* islem suruyor */
+/* hata bayraklari: OPERR [1], WRPERR [4], PGAERR [5], PGPERR [6], PGSERR [7] */
+.equ FLASH_SR_ERRORS,   ((1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7))
+.equ FLASH_CR_PG,       (1 << 0)        /* programlama */
+.equ FLASH_CR_SER,      (1 << 1)        /* sektor silme */
+.equ FLASH_CR_SNB_SHIFT, 3              /* [6:3] silinecek sektor numarasi */
+.equ FLASH_CR_PSIZE_32, (2 << 8)        /* [9:8] = 10: 32 bitlik yazma (2,7-3,6 V) */
+.equ FLASH_CR_STRT,     (1 << 16)       /* silmeyi baslat */
+.equ FLASH_CR_LOCK,     (1 << 31)       /* 1 = kontrol yazmaci kilitli */
 
 /* ---- GPIO (RM0090 bolum 8.4) ---- */
 .equ GPIO_MODER,        0x00            /* 8.4.1  mod: 00 giris, 01 cikis, 10 AF, 11 analog */
@@ -115,6 +133,14 @@
 .equ SCB_SHPR3_LOWEST,  0xF0F00000      /* ikisi de en dusuk oncelik (F407: 4 bit) */
 .equ SCB_CPACR,         0xE000ED88      /* PM0214 4.6.1 yardimci islemci erisimi */
 .equ SCB_CPACR_FPU,     (0xF << 20)     /* CP10 + CP11 tam erisim */
+/* Cevrim sayaci (ARMv7-M Architecture Reference Manual C1.6.5 DEMCR, C1.8 DWT).
+ * Adresler bellekten yazildi; kartta olculen sure makul cikarsa dogrulanmis sayilir. */
+.equ SCB_DEMCR,         0xE000EDFC
+.equ SCB_DEMCR_TRCENA,  (1 << 24)       /* DWT birimini ac */
+.equ DWT_BASE,          0xE0001000
+.equ DWT_CTRL,          0x00
+.equ DWT_CYCCNT,        0x04
+.equ DWT_CTRL_CYCCNTENA, (1 << 0)
 
 /* ---- Kart (STM32F407G-DISC1) ---- */
 .equ HSI_HZ,            16000000

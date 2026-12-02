@@ -439,3 +439,15 @@ hepsi çalıştı mavi led yandı, aşama 9'un planını çıkar ve uygula
 kapattım
 ~~~~
 
+## #069 — 2026-12-02 14:14:28 (oturum 0d869941)
+
+~~~~text
+ls
+~~~~
+
+## #070 — 2026-12-02 14:14:51 (oturum 0d869941)
+
+~~~~text
+yanlıs oldu. tum komutlar calıstı sıyah reset de calıstı asama 10 planla uygula
+~~~~
+

@@ -193,6 +193,7 @@
 /* Hata kodlari: sistem cagrilari basarisizlikta bunlarin EKSILISINI dondurur
  * (sayilar Linux'takilerle ayni). */
 #define E_NOENT             2       /* boyle bir dosya ya da klasor yok */
+#define E_IO                5       /* aygit hatasi (flash yazilamadi / dogrulanamadi) */
 #define E_BADF              9       /* gecersiz dosya tanimlayicisi */
 #define E_NOMEM             12      /* bellek kalmadi */
 #define E_ACCES             13      /* bu islem bu dosyada yapilamaz */
@@ -210,6 +211,15 @@
 #define E_NAMETOOLONG       36      /* ad ya da yol cok uzun */
 #define E_NOSYS             38      /* boyle bir cagri yok / henuz yazilmadi */
 #define E_NOTEMPTY          39      /* klasor bos degil */
+
+/* Dosya sistemine ayrilan flash sektorleri (drivers/flash.S; RM0090 tablo "Flash module
+ * organization": sektor 10 ve 11, her biri 128 KB). Program kodu buraya tasmaz
+ * (termos.ld: FLASH uzunlugu 768 KB = sektor 0-9). */
+#define FLASH_FS_SECTOR_A   10
+#define FLASH_FS_SECTOR_B   11
+#define FLASH_FS_ADDR_A     0x080C0000
+#define FLASH_FS_ADDR_B     0x080E0000
+#define FLASH_FS_SECTOR_SIZE 0x20000
 
 /* Sabit bloklu bellek ayirici (kernel/kmem.S) */
 #define KMEM_BLOCK_SIZE     512

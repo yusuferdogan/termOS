@@ -284,6 +284,15 @@ bu görüntünün flash'a **snapshot** olarak yazılmasıyla sağlanır.
   girdilerini göstermez. `termfs_check()` (fsck) tutarlılığı denetler; testler her adımda
   çağırır. Kartta bütün dosya sistemi çağrıları tek kilit (`fs_lock`) içinde çalışır
   (aygıt dosyalarında okuma/yazma hariç). Görüntü bu aşamada her açılışta formatlanır.
+- **Aşama 10 kararları** (ayrıntı: `docs/TERMFS.md` bölüm 5): mantık `fs/snapshot.c`
+  (taşınabilir, sahte flash ile sınanır), kart tarafı `fs/persist.c`, sürücü
+  `drivers/flash.S`. CRC yalnızca görüntüyü kapsar; CRC son kayıtla aynıysa yazılmaz.
+  Açılışta CRC'si tutan kayıt ayrıca `termfs_check()`'ten geçer. Silinen bloklar
+  sıfırlanır (oluştur + sil görüntüyü bayt bayt eski haline getirir). Ayrı durum
+  satırı olmadığı için "syncing..." yerine sağ üst köşede `[SYNC]` + turuncu LED.
+  Süre DWT çevrim sayacıyla ölçülür (`/proc/fs`); kayıt başına `uptime` ~1–2 s geri
+  kalır. Otomatik kayıt ayrıcalıklı `sync` görevinde. `flash.S` sektör 10/11 dışını
+  yazmaçlara dokunmadan reddeder. ktest flash'a yazmaz (yalnızca korumaları sınar).
 
 #### 2.3.5 Bellek bütçesi
 | Bölge | Kullanım |
@@ -503,4 +512,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **9 tamam, sıradaki 10** (Aşama 9: TermFS RAM'de + VFS'e oluşturma/silme/taşıma; `make test` PASS, test_termfs 62 bin kontrol; kartta ktest 14/14 PASS ve karttan indirilen görüntü `tools/tfsdump.c` ile fsck PASS; monitör görüntüsü kullanıcı onayı bekliyor 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **10 yazıldı, PC testleri PASS; kartta denenmedi** (Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; gerçek flash'a yazma henüz HİÇ denenmedi 2026-12-02. Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

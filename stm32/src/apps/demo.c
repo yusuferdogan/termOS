@@ -1,5 +1,5 @@
 /*
- * demo.c — Asama 7-9 demosu: AYRICALIKSIZ bir uygulama, gecici komut satiri
+ * demo.c — Asama 7-10 demosu: AYRICALIKSIZ bir uygulama, gecici komut satiri
  *
  * Bu dosya cekirdegin ya da suruculerin hicbir fonksiyonunu cagirmaz; yalnizca
  * sistem cagrilarini (syscall.h) kullanir. Ekran ve klavye de birer dosyadir
@@ -14,6 +14,7 @@
  *   mv eski yeni        tasi / yeniden adlandir
  *   touch yol           bos dosya olustur
  *   cd [yol], pwd       calisma dizini
+ *   sync                dosya sistemini flash'a kaydeder (30 sn sonra kendiliginden de olur)
  *   temizle, sure, ham  (Asama 7'den)
  */
 #include <stdint.h>
@@ -71,7 +72,7 @@ static void banner(void)
     __asm__ volatile ("mrs %0, control" : "=r" (control));
     demo_control = control;
 
-    out("\n" ESC "[44;37m TermOS - Asama 9: TermFS (RAM dosya sistemi) " ESC "[0m\n\n");
+    out("\n" ESC "[44;37m TermOS - Asama 10: kalici dosya sistemi (flash) " ESC "[0m\n\n");
     out("Bu yaziyi ayricaliksiz bir gorev sys_write ile basiyor.\n");
     out("  gorev no (sys_getpid) : ");
     out_u32((uint32_t)sys_getpid());
@@ -86,7 +87,7 @@ static void banner(void)
         ESC "[41m    " ESC "[42m    " ESC "[43m    " ESC "[44m    "
         ESC "[45m    " ESC "[46m    " ESC "[47m    " ESC "[0m\n\n");
     cmd_cat("/etc/motd");
-    out("\nKomutlar: " ESC "[33mls cat echo mkdir rm mv touch cd pwd temizle sure ham" ESC "[0m\n");
+    out("\nKomutlar: " ESC "[33mls cat echo mkdir rm mv touch cd pwd sync temizle sure ham" ESC "[0m\n");
     out("Dene    : cd /home   echo merhaba > a.txt   cat a.txt   ls   cat /proc/fs\n");
 }
 
@@ -137,6 +138,7 @@ static void out_error(const char *what, int err)
     case E_FBIG:        msg = "dosya cok buyuk (en fazla 6144 bayt)"; break;
     case E_BUSY:        msg = "kullanimda"; break;
     case E_XDEV:        msg = "baska bir dosya sistemine tasinamaz"; break;
+    case E_IO:          msg = "flash'a yazilamadi"; break;
     default:            msg = "hata"; break;
     }
     out(ESC "[31m");
@@ -355,6 +357,13 @@ void demo_task(void *arg)
                 out("kullanim: mv eski yeni\n");
             } else if ((n = sys_rename(args, to)) < 0) {
                 out_error(args, n);
+            }
+        } else if (str_eq(line, "sync")) {
+            n = sys_sync();             /* ~1-2 s: flash sektoru silinirken sistem durur */
+            if (n < 0) {
+                out_error("sync", n);
+            } else {
+                out("flash'a kaydedildi (ayrinti: cat /proc/fs)\n");
             }
         } else if (str_eq(line, "pwd")) {
             static char cwd[FS_PATH_MAX];

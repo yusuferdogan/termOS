@@ -100,6 +100,38 @@ static void gen_meminfo(strbuf_t *sb)
     sb_puts(sb, " bayt (en fazla kullanilan / ayrilan)\n");
 }
 
+static void gen_persist(strbuf_t *sb)
+{
+    persist_stats_t ps;
+
+    persist_get(&ps);
+    sb_puts(sb, "acilis          : ");
+    sb_puts(sb, ps.loaded ? "flash'taki kayittan yuklendi\n" : "kayit yoktu, yeni formatlandi\n");
+    sb_puts(sb, "son kayit       : ");
+    if (ps.slot < 0) {
+        sb_puts(sb, "yok\n");
+    } else {
+        sb_puts(sb, "sira ");
+        sb_u32(sb, ps.seq);
+        sb_puts(sb, ", flash sektor ");
+        sb_u32(sb, ps.slot == 0 ? FLASH_FS_SECTOR_A : FLASH_FS_SECTOR_B);
+        sb_puts(sb, "\n");
+    }
+    sb_puts(sb, "durum           : ");
+    sb_puts(sb, ps.dirty ? "degisti, kaydedilmedi (30 sn sonra ya da sync ile)\n" : "kayitla ayni\n");
+    sb_puts(sb, "bu acilista     : ");
+    sb_u32(sb, ps.writes);
+    sb_puts(sb, " kayit, ");
+    sb_u32(sb, ps.errors);
+    sb_puts(sb, " hata");
+    if (ps.writes != 0) {
+        sb_puts(sb, ", son kayit ");
+        sb_u32(sb, ps.last_ms);
+        sb_puts(sb, " ms");
+    }
+    sb_puts(sb, "\n");
+}
+
 static void gen_fs(strbuf_t *sb)
 {
     termfs_stats_t st;
@@ -121,7 +153,8 @@ static void gen_fs(strbuf_t *sb)
     sb_u32(sb, st.inodes_total);
     sb_puts(sb, "\ndegisiklik no   : ");
     sb_u32(sb, termfs_generation());
-    sb_puts(sb, "\nkalicilik       : yok (flash snapshot Asama 10'da)\n");
+    sb_puts(sb, "\n");
+    gen_persist(sb);
 }
 
 static int proc_lookup(uint32_t dir, const char *name, uint32_t *ino)

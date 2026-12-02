@@ -25,6 +25,14 @@ void led_init(void);
 void led_on(uint32_t led);              /* LED_GREEN / ORANGE / RED / BLUE */
 void led_off(uint32_t led);
 void led_toggle(uint32_t led);
+
+/* ---- drivers/flash.S ---- yalnizca dosya sistemi sektorlerine (10, 11) dokunur */
+extern volatile uint32_t flash_last_sr;
+void     flash_init(void);              /* cevrim sayacini acar */
+uint32_t cyc_read(void);                /* islemci cevrim sayaci */
+int      flash_erase_sector(uint32_t sector);   /* 0 / -1; ~1-2 s, sistem durur */
+int      flash_write(uint32_t addr, const void *src, uint32_t words);   /* 0 / -1 */
+
 uint32_t led_get(uint32_t led);         /* 1 = yaniyor, 0 = sonuk */
 
 /* ---- drivers/spi2.S ---- */

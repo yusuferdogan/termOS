@@ -14,7 +14,7 @@
  * kilidi tutarsa butun sistem dosya acamaz. Aygitlar kendi kilidini kullanir.
  *
  * TermFS goruntusu de burada durur: CCM RAM'in basinda 48 KB (.ccm_fs).
- * Bu asamada her acilista bastan formatlanir; kalicilik Asama 10'da.
+ * Acilista flash'taki son kayittan yuklenir (fs/persist.c); kayit yoksa formatlanir.
  */
 #include "fs_dev.h"
 #include "kernel.h"
@@ -28,15 +28,33 @@ static os_mutex_t fs_lock;
 
 volatile uint32_t fs_init_error;        /* 0 = sorunsuz; degilse basarisiz adimin hata kodu */
 
-void fs_init(void)
+void fs_lock_take(void)
+{
+    (void)os_mutex_lock(&fs_lock);
+}
+
+void fs_lock_give(void)
+{
+    (void)os_mutex_unlock(&fs_lock);
+}
+
+void *fs_image(void)
+{
+    return termfs_image;
+}
+
+void fs_init(uint32_t core_hz)
 {
     int r;
 
     vfs_init();
-    termfs_format(termfs_image);
-    r = termfs_mount(termfs_image);
-    if (r == 0) {
-        r = termfs_make_defaults();
+    r = persist_load(termfs_image, core_hz);    /* flash'taki en yeni gecerli kayit */
+    if (r < 0) {                                /* yok ya da bozuk: ilk acilis */
+        termfs_format(termfs_image);
+        r = termfs_mount(termfs_image);
+        if (r == 0) {
+            r = termfs_make_defaults();
+        }
     }
     if (r == 0) {
         r = vfs_mount_root(&termfs_ops, TFS_ROOT_INO);
@@ -241,6 +259,13 @@ int k_sys_getcwd(char *buf, uint32_t n)
         return -E_FAULT;
     }
     return vfs_getcwd(os_current_id(), buf, n);         /* yalnizca gorevin kendi verisi */
+}
+
+int k_sys_sync(void)
+{
+    int r = fs_sync();
+
+    return r < 0 ? r : 0;
 }
 
 int k_sys_tty_mode(uint32_t mode)

@@ -267,6 +267,7 @@ Sonuçlar ekrana yazılır ve `ktest_result[]` dizisinde durur.
 | bellek ayırıcı | 64 bloğun hepsi alınıyor, üst üste binmiyor; dolu havuzda 0; çift bırakma, hizasız ve havuz dışı adres reddediliyor; en düşük numaralı boş blok veriliyor |
 | dosya sistemi (VFS) | gerçek `/dev` ve `/proc` üzerinde `svc` yolundan: `/proc/uptime` saati tutuyor, `/proc/tasks` görev adlarını içeriyor, `/dev/led_blue` LED'i gerçekten değiştiriyor, hata kodları, işaretçi denetimi, `chdir`/göreli yol, `readdir`, fd tablosunun dolması |
 | TermFS | kartta, gerçek görüntü üzerinde: açılış dosyaları, klasör + blok sınırını aşan dosya, ekleme, taşıma, açık dosyanın ve mount noktasının silinememesi, işaretçi denetimi; sonunda disk başladığı duruma dönüyor ve `termfs_check()` temiz |
+| flash korumaları | `flash_erase_sector` ve `flash_write` izin verilmeyen sektör, adres, hizasız ve taşan istekleri reddediyor, kod yerinde duruyor; çevrim sayacı ilerliyor. Flash'a **yazmaz** (her açılışta sektörü yıpratmamak için) |
 
 Testlerin gerçekten hata yakaladığı, çekirdeğe kasıtlı hata konarak denendi
 (ayrıntı: `docs/PROMPT_LOG.md` [011]).

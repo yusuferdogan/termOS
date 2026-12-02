@@ -419,7 +419,6 @@ static int test_syscall(void)
     CHECK(dt >= 19 && dt <= 26);
     CHECK(sys_yield() == 0);
     CHECK(svc_bad_number() == -E_NOSYS);
-    CHECK(sys_sync() == -E_NOSYS);              /* tabloda var, henuz yazilmadi */
     CHECK((read_control() & CONTROL_NPRIV) == 0);       /* hala ayricalikli */
 
     CHECK(k_user_range_ok(MEM_RAM_BASE, 16, 1) == 1);
@@ -773,6 +772,43 @@ static int test_termfs(void)
     return 1;
 }
 
+/* 14: flash surucusunun korumalari ve kalici kaydin durumu. Flash'a YAZMAZ ve
+ * silmez (her acilista calistigi icin sektoru yipratirdi); yalnizca surucunun
+ * izin verilmeyen sektor ve adresleri hicbir seye dokunmadan reddettigini
+ * sinar. Gercek kayit "sync" komutuyla ve reset atilarak denenir. */
+static int test_flash(void)
+{
+    static const uint32_t word[2] = { 0x12345678u, 0x9ABCDEF0u };
+    const uint32_t first_code = *(const uint32_t *)MEM_FLASH_BASE;      /* vektor tablosunun basi */
+    persist_stats_t ps;
+    uint32_t c0;
+
+    CHECK(flash_erase_sector(0) == -1);                 /* program kodu */
+    CHECK(flash_erase_sector(9) == -1);
+    CHECK(flash_erase_sector(12) == -1);
+    CHECK(flash_erase_sector(0xFFFFFFFFu) == -1);
+    CHECK(flash_write(MEM_FLASH_BASE, word, 1) == -1);
+    CHECK(flash_write(FLASH_FS_ADDR_A - 4, word, 1) == -1);             /* alanin hemen oncesi */
+    CHECK(flash_write(FLASH_FS_ADDR_A - 4, word, 2) == -1);
+    CHECK(flash_write(FLASH_FS_ADDR_B + FLASH_FS_SECTOR_SIZE, word, 1) == -1);  /* hemen sonrasi */
+    CHECK(flash_write(FLASH_FS_ADDR_B + FLASH_FS_SECTOR_SIZE - 4, word, 2) == -1);      /* sona tasar */
+    CHECK(flash_write(FLASH_FS_ADDR_A + 2, word, 1) == -1);             /* hizasiz hedef */
+    CHECK(flash_write(FLASH_FS_ADDR_A, (const uint8_t *)word + 1, 1) == -1);    /* hizasiz kaynak */
+    CHECK(flash_write(FLASH_FS_ADDR_A, word, 0x40000000u) == -1);       /* sayi tasmasi */
+    CHECK(flash_write(MEM_RAM_BASE, word, 1) == -1);
+    CHECK(*(const uint32_t *)MEM_FLASH_BASE == first_code);             /* kod yerinde */
+
+    c0 = cyc_read();                                    /* cevrim sayaci ilerliyor */
+    os_sleep(10);
+    c0 = cyc_read() - c0;
+    CHECK(c0 > 1000u);
+
+    persist_get(&ps);
+    CHECK(ps.errors == 0);
+    CHECK(ps.loaded ? (ps.slot == 0 || ps.slot == 1) && ps.seq > 0 : 1);
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -791,6 +827,7 @@ static const struct {
     { "bellek ayirici",     test_kmem  },
     { "dosya sistemi (VFS)", test_vfs  },
     { "TermFS",             test_termfs },
+    { "flash korumalari",   test_flash },
 };
 
 /* Adi yazar ve KT_NAME_WIDTH sutuna kadar noktayla doldurur. */

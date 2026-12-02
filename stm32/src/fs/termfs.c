@@ -12,6 +12,8 @@
  *     girdisi bos olamaz (silinen girdiler sondan kirpilir).
  *   - Her inode (kok haric) tam bir klasor girdisinden gosterilir (hard link yok).
  *   - Bitmap, inode'larin gosterdigi bloklarla birebir ayni olmalidir.
+ *   - Bos bloklar ve bos inode'lar sifirdir: bir dosyayi olusturup silmek goruntuyu
+ *     bayt bayt eski haline getirir (kalici kayit "degisiklik yok" diyebilsin diye).
  */
 #include "termfs.h"
 
@@ -129,6 +131,7 @@ static void inode_trim(tfs_inode_t *node)
 {
     for (uint32_t i = blocks_for(node->size); i < TFS_DIRECT; i++) {
         if (node->block[i] != 0) {
+            mem_zero(block_ptr(node->block[i]), TFS_BLOCK_SIZE);     /* silinen veri goruntude kalmasin */
             bit_put(node->block[i], 0);
             node->block[i] = 0;
         }
@@ -641,7 +644,7 @@ int termfs_make_defaults(void)
         (r = put_file(home, "readme.txt",
                       "Bu dosya TermFS'te duruyor: RAM'deki 48 KB'lik disk goruntusunde.\n"
                       "Dene: cat readme.txt, echo merhaba > a.txt, ls, rm a.txt\n"
-                      "Kalicilik (flash'a kayit) Asama 10'da gelecek; reset atinca silinir.\n")) < 0) {
+                      "Degisiklikler 30 sn sonra (ya da sync komutuyla) flash'a kaydedilir.\n")) < 0) {
         return r;
     }
     return 0;

@@ -210,7 +210,7 @@ k_syscall_table:
         .word   k_sys_readdir           /* 13 readdir(fd, *ent) */
         .word   k_sys_chdir             /* 14 chdir(path) */
         .word   k_sys_getcwd            /* 15 getcwd(buf, n) */
-        .word   k_sys_nosys             /* 16 sync      (Asama 10) */
+        .word   k_sys_sync              /* 16 sync() */
         .word   k_sys_tty_mode          /* 17 tty_mode(mode) */
         .word   os_uptime_ms            /* 18 uptime_ms */
         .if     (. - k_syscall_table) != (SYSNO_COUNT * 4)
