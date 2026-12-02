@@ -159,6 +159,64 @@
 #define KBD_INJ_BUF         8       /* KBD_INJ_LEN bayt; indeks = sayac mod KBD_INJ_LEN */
 #define KBD_INJ_SIZE        (KBD_INJ_BUF + KBD_INJ_LEN)
 
+/* ======================================================================== */
+/* Sistem cagrilari ve ayricalik (Asama 7)                                  */
+/* ======================================================================== */
+
+/* os_task_create'in oncelik argumanina VEYA'lanir: gorev ayricaliksiz baslar
+ * ve cekirdege yalnizca svc ile girer. */
+#define OS_TASK_USER_BIT    8
+#define OS_TASK_USER        (1 << OS_TASK_USER_BIT)
+
+/* Sistem cagrisi numaralari (CLAUDE.md 2.3.1; degisirse orada da guncelle) */
+#define SYS_EXIT            0
+#define SYS_SLEEP           1
+#define SYS_YIELD           2
+#define SYS_GETPID          3
+#define SYS_OPEN            4
+#define SYS_CLOSE           5
+#define SYS_READ            6
+#define SYS_WRITE           7
+#define SYS_LSEEK           8
+#define SYS_MKDIR           9
+#define SYS_UNLINK          10
+#define SYS_RENAME          11
+#define SYS_STAT            12
+#define SYS_READDIR         13
+#define SYS_CHDIR           14
+#define SYS_GETCWD          15
+#define SYS_SYNC            16
+#define SYS_TTY_MODE        17
+#define SYS_UPTIME_MS       18
+#define SYS_COUNT           19
+
+/* Hata kodlari: sistem cagrilari basarisizlikta bunlarin EKSILISINI dondurur
+ * (sayilar Linux'takilerle ayni). */
+#define E_BADF              9       /* gecersiz dosya tanimlayicisi */
+#define E_FAULT             14      /* gecersiz adres */
+#define E_INVAL             22      /* gecersiz arguman */
+#define E_NOSYS             38      /* boyle bir cagri yok / henuz yazilmadi */
+
+/* tty kipleri (sys_tty_mode) */
+#define TTY_MODE_CANON      0       /* satir tamponlu, yankili */
+#define TTY_MODE_RAW        1       /* her tus aninda, yankisiz */
+
+/* Bellek bolgeleri (termos.ld ile ayni); sistem cagrisi isaretci denetimi icin */
+#define MEM_FLASH_BASE      0x08000000
+#define MEM_FLASH_SIZE      0x00100000
+#define MEM_RAM_BASE        0x20000000
+#define MEM_RAM_SIZE        0x00020000
+#define MEM_CCM_BASE        0x10000000
+#define MEM_CCM_SIZE        0x00010000
+
+/* Istisna cercevesi (islemcinin gorev yiginina koydugu 8 sozcuk) ofsetleri */
+#define HWF_R0              0
+#define HWF_R12             16
+#define HWF_LR              20
+#define HWF_PC              24
+#define EXC_RETURN_PSP_BIT  0x04    /* bit 2 = 1 ise istisna PSP kullanan koddan geldi */
+#define CONTROL_NPRIV       1       /* bit 0 = 1: thread modu ayricaliksiz */
+
 /* Istisna donus degeri: thread modu, PSP, FPU cercevesi yok */
 #define EXC_RETURN_THREAD_PSP   0xFFFFFFFD
 #define EXC_RETURN_NO_FPU_BIT   0x10    /* bit 4 = 0 ise yiginda FPU cercevesi var */

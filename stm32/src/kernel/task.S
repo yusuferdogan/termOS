@@ -11,16 +11,20 @@
  *   yuksek adres   +---------------+  <- yigin tepesi (8'e hizali)
  *                  | xPSR          |  \
  *                  | PC  = giris   |   |
- *                  | LR  = k_task_exit |  donanim cercevesi: istisna girisinde
+ *                  | LR  = cikis   |   |  donanim cercevesi: istisna girisinde
  *                  | R12           |   |  islemci kendisi saklar / geri yukler
  *                  | R3, R2, R1    |   |
  *                  | R0  = arguman |  /
  *                  | EXC_RETURN    |  \   yazilim cercevesi: PendSV saklar /
- *                  | R11 ... R4    |  /   geri yukler
+ *                  | R11 ... R4    |   |  geri yukler
+ *                  | CONTROL       |  /   (bit 0 = 1: gorev ayricaliksiz)
  *   TCB_SP ------> +---------------+
  *                  |  (bos, 0xA5A5A5A5 ile dolu)
  *   TCB_STACK_LO-> | kanarya       |
  *   dusuk adres    +---------------+
+ *
+ * "cikis": giris fonksiyonu donerse gidilecek yer. Cekirdek gorevinde
+ * k_task_exit, kullanici gorevinde sys_exit (svc ile ayni yere varir).
  */
 
 #include "stm32f407_regs.inc"
@@ -30,7 +34,10 @@
         .cpu    cortex-m4
         .thumb
 
-        .equ    SW_FRAME_BYTES, 36      /* R4-R11 + EXC_RETURN */
+        .equ    SW_FRAME_BYTES, 40      /* CONTROL + R4-R11 + EXC_RETURN */
+        .equ    SWF_CONTROL, 0
+        .equ    SWF_R4, 4               /* R4..R11: 4, 8, ... 32 */
+        .equ    SWF_EXC_RETURN, 36
         .equ    HW_FRAME_BYTES, 32      /* R0-R3, R12, LR, PC, xPSR */
         .equ    FRAME_BYTES, (SW_FRAME_BYTES + HW_FRAME_BYTES)
         .equ    TICK_HZ, 1000
@@ -123,7 +130,9 @@ os_init:
  * int os_task_create(void (*entry)(void *), void *arg, uint32_t prio,
  *                    const char *name, uint32_t *stack, uint32_t stack_bytes)
  *   Bos bir yuvaya gorev kurar ve READY yapar.
- *   Girdi   : r0 = giris fonksiyonu, r1 = argumani, r2 = oncelik, r3 = ad,
+ *   Girdi   : r0 = giris fonksiyonu, r1 = argumani,
+ *             r2 = oncelik (OS_PRIO_*); OS_TASK_USER ile VEYA'lanirsa gorev
+ *                  ayricaliksiz baslar, r3 = ad,
  *             [sp] = yigin belleginin en dusuk adresi (4'e hizali),
  *             [sp + 4] = yigin boyutu (bayt)
  *   Cikti   : r0 = gorev numarasi (0..7), bos yuva yoksa -1
@@ -139,7 +148,6 @@ os_task_create:
         push    {r4, r5, r6, r7, r8, lr}        /* 24 bayt: yigin argumanlari sp + 24'te */
         ldr     r4, [sp, #24]           /* r4 = yigin tabani */
         ldr     r5, [sp, #28]           /* r5 = boyut */
-        and     r2, r2, #OS_PRIO_HIGH   /* oncelik 0..3 (k_rr_last dizisinin boyu) */
         cpsid   i
 
         /* bos yuva ara */
@@ -159,6 +167,8 @@ os_task_create:
         /* yigini desenle doldur, en alta kanarya koy */
 2:      add     r8, r4, r5
         bic     r8, r8, #7              /* r8 = yigin tepesi (8'e hizali) */
+        ubfx    r5, r2, #OS_TASK_USER_BIT, #1   /* r5 = 1: kullanici gorevi (boyut artik gerekmez) */
+        and     r2, r2, #OS_PRIO_HIGH   /* oncelik 0..3 (k_rr_last dizisinin boyu) */
         ldr     r12, =STACK_FILL
         mov     lr, r4
 3:      str     r12, [lr], #4
@@ -169,28 +179,32 @@ os_task_create:
 
         /* sahte kayit: once yazilim cercevesi (dusuk adres), sonra donanim cercevesi */
         sub     lr, r8, #FRAME_BYTES    /* lr = gorevin kayitli SP'si */
+        str     r5,  [lr, #SWF_CONTROL] /* ayricalik biti */
         movs    r12, #0
-        str     r12, [lr, #0]           /* R4 */
-        str     r12, [lr, #4]           /* R5 */
-        str     r12, [lr, #8]           /* R6 */
-        str     r12, [lr, #12]          /* R7 */
-        str     r12, [lr, #16]          /* R8 */
-        str     r12, [lr, #20]          /* R9 */
-        str     r12, [lr, #24]          /* R10 */
-        str     r12, [lr, #28]          /* R11 */
-        str     r1,  [lr, #36]          /* R0 = arguman */
-        str     r12, [lr, #40]          /* R1 */
-        str     r12, [lr, #44]          /* R2 */
-        str     r12, [lr, #48]          /* R3 */
-        str     r12, [lr, #52]          /* R12 */
+        str     r12, [lr, #(SWF_R4 + 0)]        /* R4 */
+        str     r12, [lr, #(SWF_R4 + 4)]        /* R5 */
+        str     r12, [lr, #(SWF_R4 + 8)]        /* R6 */
+        str     r12, [lr, #(SWF_R4 + 12)]       /* R7 */
+        str     r12, [lr, #(SWF_R4 + 16)]       /* R8 */
+        str     r12, [lr, #(SWF_R4 + 20)]       /* R9 */
+        str     r12, [lr, #(SWF_R4 + 24)]       /* R10 */
+        str     r12, [lr, #(SWF_R4 + 28)]       /* R11 */
+        str     r1,  [lr, #(SW_FRAME_BYTES + HWF_R0)]           /* R0 = arguman */
+        str     r12, [lr, #(SW_FRAME_BYTES + HWF_R0 + 4)]       /* R1 */
+        str     r12, [lr, #(SW_FRAME_BYTES + HWF_R0 + 8)]       /* R2 */
+        str     r12, [lr, #(SW_FRAME_BYTES + HWF_R0 + 12)]      /* R3 */
+        str     r12, [lr, #(SW_FRAME_BYTES + HWF_R12)]          /* R12 */
         ldr     r12, =EXC_RETURN_THREAD_PSP
-        str     r12, [lr, #32]          /* EXC_RETURN */
-        ldr     r12, =k_task_exit
-        str     r12, [lr, #56]          /* LR: giris fonksiyonu donerse buraya gelir */
+        str     r12, [lr, #SWF_EXC_RETURN]
+        ldr     r12, =k_task_exit       /* giris fonksiyonu donerse buraya gelir */
+        cmp     r5, #0
+        it      ne
+        ldrne   r12, =sys_exit          /* kullanici gorevi k_task_exit'i dogrudan calistiramaz */
+        str     r12, [lr, #(SW_FRAME_BYTES + HWF_LR)]
         bic     r0, r0, #1
-        str     r0,  [lr, #60]          /* PC = giris (yigindaki PC'de bit 0 = 0) */
+        str     r0,  [lr, #(SW_FRAME_BYTES + HWF_PC)]   /* PC = giris (yigindaki PC'de bit 0 = 0) */
         mov     r12, #XPSR_THUMB
-        str     r12, [lr, #64]          /* xPSR: yalnizca Thumb biti */
+        str     r12, [lr, #(SW_FRAME_BYTES + HWF_PC + 4)]       /* xPSR: yalnizca Thumb biti */
 
         /* TCB */
         str     lr, [r6, #TCB_SP]
@@ -229,7 +243,8 @@ os_task_create:
  *   Zamanlayiciyi baslatir ve en oncelikli hazir goreve atlar.
  *
  *   Ilk gorev bir istisnadan donulerek degil, elle baslatilir:
- *     1. gorevin yazilim cercevesi atlanir (R4-R11 zaten 0, onemli degil)
+ *     1. gorevin yazilim cercevesi atlanir (R4-R11 zaten 0, onemli degil);
+ *        yalnizca CONTROL sozcugu (ayricalik biti) okunur
  *     2. PSP donanim cercevesine ayarlanir, islemci PSP kullanmaya gecirilir
  *     3. donanim cercevesi elle pop edilir ve giris fonksiyonuna dallanilir
  *   MSP basa sarilir; bundan sonra yalnizca kesmeler MSP'yi kullanir.
@@ -251,10 +266,11 @@ os_start:
         ldr     r1, =k_current
         str     r0, [r1]
         ldr     r0, [r0, #TCB_SP]
+        ldr     r6, [r0, #SWF_CONTROL]  /* r6 = ilk gorevin ayricalik biti */
         adds    r0, r0, #SW_FRAME_BYTES /* yazilim cercevesini atla */
         msr     psp, r0
         movs    r0, #CONTROL_USE_PSP
-        msr     control, r0             /* thread modu artik PSP kullanir (ayricalikli) */
+        msr     control, r0             /* thread modu artik PSP kullanir (simdilik ayricalikli) */
         isb
 
         /* SysTick: islemci saati, kesme acik, calis */
@@ -262,10 +278,13 @@ os_start:
         movs    r1, #(SYST_CSR_CLKSOURCE | SYST_CSR_TICKINT | SYST_CSR_ENABLE)
         str     r1, [r0]
 
-        pop     {r0, r1, r2, r3, r12, lr}       /* R0 = arguman, LR = k_task_exit */
+        pop     {r0, r1, r2, r3, r12, lr}       /* R0 = arguman, LR = cikis adresi */
         pop     {r4, r5}                /* r4 = PC, r5 = xPSR (kullanilmaz) */
         orr     r4, r4, #1              /* Thumb */
+        orr     r6, r6, #CONTROL_USE_PSP
         cpsie   i
+        msr     control, r6             /* en son: ilk gorev kullanici goreviyse ayricaligi birak */
+        isb
         bx      r4
         .size   os_start, . - os_start
         .ltorg

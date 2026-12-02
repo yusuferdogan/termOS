@@ -18,6 +18,7 @@
 #include "drivers.h"
 #include "fmt.h"
 #include "kernel.h"
+#include "syscall.h"
 
 #define KT_X            44      /* sonuclarin yazildigi sutun */
 #define KT_ROW          4       /* ilk sonuc satiri */
@@ -52,7 +53,28 @@ static ktest_regs_arg_t  t_regs[2];
 static volatile uint32_t t_race_start;   /* yarisin basladigi / bittigi tick */
 static volatile uint32_t t_race_end;
 static volatile uint32_t t_race_count[2];
+static volatile uint32_t t_user[5];      /* ayricaliksiz yardimcinin olctukleri */
 static uint32_t          fail_line;     /* calisan testin tutmayan satiri */
+
+#define BAD_SYSCALL_NO  200             /* tabloda olmayan bir numara */
+
+static inline uint32_t read_control(void)
+{
+    uint32_t v;
+
+    __asm__ volatile ("mrs %0, control" : "=r" (v));
+    return v;
+}
+
+/* Tabloda olmayan numarayla svc: -E_NOSYS donmeli. */
+static int svc_bad_number(void)
+{
+    register int r0 __asm__("r0") = 0;
+
+    __asm__ volatile ("svc #200" : "+r" (r0) : : "r1", "r2", "r3", "r12", "memory");
+    return r0;
+}
+_Static_assert(BAD_SYSCALL_NO == 200 && BAD_SYSCALL_NO >= SYS_COUNT, "svc_bad_number");
 
 /* Kosul tutmazsa satiri kaydedip testten 0 (FAIL) ile cikar. */
 #define CHECK(cond) \
@@ -111,6 +133,29 @@ static void h_race(void *arg)
     while (os_uptime_ms() < t_race_end) {
         t_race_count[i]++;
     }
+}
+
+/* AYRICALIKSIZ calisir (OS_TASK_USER ile olusturulur).
+ * arg = 0: ayricalik bitini olcer, yukseltmeyi dener, svc kullanir.
+ * arg = 1: kesmeleri kapatmayi dener (etkisiz kalmali), sonra uyur ve doner. */
+static void h_user(void *arg)
+{
+    if ((uint32_t)arg == 0) {
+        t_user[0] = read_control();
+        __asm__ volatile ("msr control, %0" : : "r" (CONTROL_USE_PSP));  /* yok sayilmali */
+        t_user[1] = read_control();
+        t_user[2] = (uint32_t)sys_getpid();
+        t_user[3] = read_control();     /* svc'den donuste ayricalik geri birakildi mi */
+        (void)sys_sleep(5);             /* engelleyen cagri */
+        t_user[4] = read_control();
+        t_flag = 1;
+        sys_exit();
+    }
+    __asm__ volatile ("cpsid i");       /* ayricaliksiz kipte etkisizdir */
+    t_flag = 2;
+    (void)sys_sleep(5);                 /* kesmeler gercekten kapansaydi sistem burada dururdu */
+    t_flag = 3;
+    /* fonksiyon doner: LR'deki sys_exit'e gidilir */
 }
 
 static void busy_task(void *arg)
@@ -374,6 +419,70 @@ static int test_inject(void)
     return 1;
 }
 
+/* 8: sistem cagrisi yolu (svc -> SVC_Handler -> k_svc_enter -> tablo), ayricalikli
+ * cagirandan. Donuste ayricalik korunmali. Ayrica isaretci denetimi. */
+static int test_syscall(void)
+{
+    uint32_t t0;
+    uint32_t dt;
+
+    CHECK(sys_getpid() == (int)os_current_id());
+    t0 = os_uptime_ms();
+    CHECK(sys_uptime_ms() - t0 <= 1);
+    CHECK(sys_sleep(20) == 0);                  /* svc icinden engellenme */
+    dt = os_uptime_ms() - t0;
+    CHECK(dt >= 19 && dt <= 26);
+    CHECK(sys_yield() == 0);
+    CHECK(svc_bad_number() == -E_NOSYS);
+    CHECK(sys_open("x", 0) == -E_NOSYS);        /* tabloda var, henuz yazilmadi */
+    CHECK((read_control() & CONTROL_NPRIV) == 0);       /* hala ayricalikli */
+
+    CHECK(k_user_range_ok(MEM_RAM_BASE, 16, 1) == 1);
+    CHECK(k_user_range_ok(MEM_RAM_BASE + MEM_RAM_SIZE - 16, 16, 1) == 1);   /* tam sonda biter */
+    CHECK(k_user_range_ok(MEM_RAM_BASE + MEM_RAM_SIZE - 16, 17, 1) == 0);   /* 1 bayt tasar */
+    CHECK(k_user_range_ok(MEM_RAM_BASE + MEM_RAM_SIZE, 1, 0) == 0);
+    CHECK(k_user_range_ok(MEM_RAM_BASE - 1, 2, 0) == 0);
+    CHECK(k_user_range_ok(MEM_CCM_BASE + 100, 100, 1) == 1);
+    CHECK(k_user_range_ok(MEM_FLASH_BASE + 100, 100, 0) == 1);     /* flash okunur */
+    CHECK(k_user_range_ok(MEM_FLASH_BASE + 100, 100, 1) == 0);     /* ama yazilmaz */
+    CHECK(k_user_range_ok(0, 4, 0) == 0);
+    CHECK(k_user_range_ok(0x40000000u, 4, 0) == 0);                /* cevre birimleri */
+    CHECK(k_user_range_ok(MEM_RAM_BASE + 8, 0xFFFFFFFFu, 0) == 0); /* adres + boy tasmasi */
+    return 1;
+}
+
+/* 9: ayricaliksiz gorev. Ayricalik biti 1 mi, kendini yukseltemiyor mu, svc'den
+ * sonra yine ayricaliksiz mi, engelleyen cagri calisiyor mu, kesmeleri kapatamiyor mu. */
+static int test_user(void)
+{
+    int id;
+
+    t_flag = 0;
+    for (uint32_t i = 0; i < 5; i++) {
+        t_user[i] = 0;
+    }
+    id = spawn(h_user, (void *)0, OS_PRIO_NORMAL | OS_TASK_USER, "kt-kullanici", 0);
+    CHECK(id >= 0);
+    os_sleep(30);
+    CHECK(t_flag == 1);
+    CHECK((t_user[0] & CONTROL_NPRIV) != 0);    /* ayricaliksiz basladi */
+    CHECK((t_user[1] & CONTROL_NPRIV) != 0);    /* CONTROL'e yazma yok sayildi */
+    CHECK(t_user[2] == (uint32_t)id);           /* svc dogru sonucu dondurdu */
+    CHECK((t_user[3] & CONTROL_NPRIV) != 0);    /* svc'den sonra yine ayricaliksiz */
+    CHECK((t_user[4] & CONTROL_NPRIV) != 0);    /* uyuyup uyandiktan sonra da */
+    CHECK(k_tasks[id].state == TASK_FREE);      /* sys_exit yuvayi bosaltti */
+    CHECK((read_control() & CONTROL_NPRIV) == 0);       /* bu gorev etkilenmedi */
+
+    /* Ancak yukaridakiler tuttuysa: kesme kapatma denemesi. (Yardimci yanlislikla
+     * ayricalikli calissaydi cpsid sistemi dondururdu; once onu eledik.) */
+    id = spawn(h_user, (void *)1, OS_PRIO_NORMAL | OS_TASK_USER, "kt-kullanici", 0);
+    CHECK(id >= 0);
+    os_sleep(30);
+    CHECK(t_flag == 3);
+    CHECK(k_tasks[id].state == TASK_FREE);      /* fonksiyon dondu -> sys_exit */
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -386,6 +495,8 @@ static const struct {
     { "zaman dilimi",       test_slice },
     { "klavye cevirisi",    test_kbd   },
     { "PC'den tus kutusu",  test_inject },
+    { "sistem cagrisi",     test_syscall },
+    { "ayricaliksiz gorev", test_user  },
 };
 
 void ktest_task(void *arg)

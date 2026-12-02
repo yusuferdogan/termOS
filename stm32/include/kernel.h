@@ -64,9 +64,15 @@ typedef void (*os_task_fn)(void *arg);
 void     os_init(uint32_t core_hz);
 int      os_task_create(os_task_fn entry, void *arg, uint32_t prio, const char *name,
                         uint32_t *stack, uint32_t stack_bytes);    /* gorev no ya da -1 */
+                        /* prio | OS_TASK_USER: gorev ayricaliksiz baslar */
 void     os_start(void) __attribute__((noreturn));
 uint32_t os_task_stack_used(uint32_t id);
 uint32_t os_current_id(void);
+
+/* ---- kernel/svc.S ---- */
+/* Tampon [addr, addr + len) gecerli bir bellek bolgesinin icinde mi (1 / 0).
+ * need_write = 0: RAM, CCM ya da flash; 1: yalnizca RAM ya da CCM. */
+int      k_user_range_ok(uint32_t addr, uint32_t len, uint32_t need_write);
 
 /* ---- kernel/time.S ---- */
 void     os_sleep(uint32_t ms);
@@ -94,7 +100,7 @@ typedef struct {
 void ktest_regs_worker(void *arg);      /* arg: ktest_regs_arg_t * */
 
 /* ---- apps/ktest.c ---- */
-#define KTEST_COUNT     8
+#define KTEST_COUNT     10
 #define KTEST_NOT_RUN   0
 #define KTEST_PASS      1
 #define KTEST_FAIL      2

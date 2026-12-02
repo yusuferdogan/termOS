@@ -14,7 +14,8 @@
  * Kim neyi saklar:
  *   Islemci (istisna girisinde, gorevin yiginina): R0-R3, R12, LR, PC, xPSR
  *       (+ gorev FPU kullandiysa S0-S15 ve FPSCR icin yer)
- *   PendSV (elle): R4-R11, EXC_RETURN (+ gorev FPU kullandiysa S16-S31)
+ *   PendSV (elle): CONTROL (gorevin ayricalik biti), R4-R11, EXC_RETURN
+ *       (+ gorev FPU kullandiysa S16-S31)
  * Ayrintili anlatim ve diyagram: docs/KERNEL.md
  */
 
@@ -193,7 +194,8 @@ PendSV_Handler:
         tst     lr, #EXC_RETURN_NO_FPU_BIT
         it      eq
         vstmdbeq r0!, {s16-s31}         /* FPU kullandiysa: islemcinin saklamadigi yari */
-        stmdb   r0!, {r4-r11, lr}       /* R4-R11 ve EXC_RETURN */
+        mrs     r3, control             /* bit 0: bu gorev ayricaliksiz mi */
+        stmdb   r0!, {r3-r11, lr}       /* CONTROL, R4-R11 ve EXC_RETURN */
 
         ldr     r1, =k_current
         ldr     r2, [r1]                /* r2 = calisan gorevin TCB'si */
@@ -226,7 +228,12 @@ PendSV_Handler:
 
         /* --- 4. yeni gorevin yazmaclarini ONUN yiginindan yukle --- */
         ldr     r0, [r0, #TCB_SP]
-        ldmia   r0!, {r4-r11, lr}       /* R4-R11 ve onun EXC_RETURN'u */
+        ldmia   r0!, {r3-r11, lr}       /* CONTROL, R4-R11 ve onun EXC_RETURN'u */
+        mrs     r12, control            /* yalnizca ayricalik bitini degistir */
+        bic     r12, r12, #CONTROL_NPRIV
+        and     r3, r3, #CONTROL_NPRIV
+        orr     r12, r12, r3
+        msr     control, r12            /* donuste thread modu bu gorevin ayricaligiyla calisir */
         tst     lr, #EXC_RETURN_NO_FPU_BIT
         it      eq
         vldmiaeq r0!, {s16-s31}

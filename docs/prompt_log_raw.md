@@ -361,3 +361,15 @@ kabloyu fpga ya taktım
 ekran geldi, yazdıklarım görünüyor
 ~~~~
 
+## #056 — 2026-12-02 12:40:59 (oturum 0d869941)
+
+~~~~text
+aşama 7'nin planını çıkar
+~~~~
+
+## #057 — 2026-12-02 12:44:41 (oturum 0d869941)
+
+~~~~text
+onaylıyorum hepsi önerdiğin gibi başla
+~~~~
+
