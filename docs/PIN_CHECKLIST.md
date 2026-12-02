@@ -42,7 +42,7 @@ DEV-CLR / DEV-OE butonları var, SDRAM yok. O şemadaki hiçbir bilgi kullanılm
 
 | Buton | Baskı | FPGA pini | Durum | Not |
 |---|---|---|---|---|
-| K1 | nCONFIG | (çipin nCONFIG bacağı) | ✅ donanım | **Reset değil.** FPGA'yı flash'tan yeniden yapılandırır; JTAG ile yüklenen tasarım silinir, fabrika demosu geri gelir |
+| K1 | nCONFIG | (çipin nCONFIG bacağı) | ✅ donanım | **Reset değil.** FPGA'yı flash'tan yeniden yapılandırır; JTAG ile geçici yüklenen tasarım silinir, flash'taki tasarım gelir (2026-12-02'den beri TermOS; önce fabrika demosuydu) |
 | K2 | P90 | 90 | 📋 baskı | Saat giriş pini (yalnızca giriş) |
 | K3 | P91 | 91 | 📋 baskı | Saat giriş pini (yalnızca giriş) |
 | K4 | DEV-CLR P87 | 87 | ✅ donanım | **Basılı = 0.** Projede `rst_n` olarak kullanılıyor |

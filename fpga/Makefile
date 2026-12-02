@@ -5,6 +5,7 @@
 #   make frame     simulasyondaki kareleri PNG'ye cevir (docs/img/stage2_boot.png, stage3_spi.png)
 #   make build     Quartus projesini kur, derle, pinleri dogrula
 #   make program   derlenen tasarimi JTAG ile FPGA'ya yukle (gecici; flash'a yazmaz)
+#   make flash     tasarimi konfigurasyon flash'ina yaz (kalici; guc kesilse de kalir)
 #   make clean     uretilen dosyalari sil
 #
 # Gereken araclar PATH'te olmali: iverilog, vvp, quartus_sh, quartus_pgm, python
@@ -13,6 +14,7 @@ IVERILOG   ?= iverilog
 VVP        ?= vvp
 QUARTUS_SH ?= quartus_sh
 QUARTUS_PGM ?= quartus_pgm
+QUARTUS_CPF ?= quartus_cpf
 PYTHON     ?= python
 
 PROJECT    := termos_gpu
@@ -48,7 +50,7 @@ TB_gfx_raster_tb    := rtl/gfx_raster.v rtl/gfx_fifo.v
 TB_gfx_top_tb       := $(RTL)
 TESTBENCHES         := vga_timing_tb font_rom_tb text_ram_tb text_renderer_tb spi_slave_tb cmd_decoder_tb ps2_rx_tb key_fifo_tb top_tb gfx_raster_tb gfx_top_tb
 
-.PHONY: gen sim frame build program clean $(TESTBENCHES)
+.PHONY: gen sim frame build program flash clean $(TESTBENCHES)
 
 gen: $(HEX_FILES)
 
@@ -85,6 +87,20 @@ $(SOF): $(RTL) $(HEX_FILES) quartus/project.tcl quartus/pins.tcl quartus/$(PROJE
 # Gecici yukleme (SRAM): guc kesilince kaybolur, konfigurasyon flash'ina dokunmaz.
 program: $(SOF)
 	$(PYTHON) ../tools/check_pins.py quartus/pins.tcl $(PIN_REPORT)
+	cd quartus && $(QUARTUS_PGM) -m jtag -c USB-Blaster -o "p;output_files/$(PROJECT).sof"
+
+# Kalici yukleme: tasarimi kartin konfigurasyon flash'ina (U7, baskida "EPCS16 / M25P16")
+# yazar; kart her enerjilendiginde bu tasarimla acilir. Flash'taki onceki icerik silinir.
+# Yazma JTAG uzerinden dolayli yapilir (.jic): Quartus once FPGA'ya gecici bir flash
+# yukleyici koyar; bu yuzden sonunda tasarim .sof ile yeniden yuklenir.
+JIC := quartus/output_files/$(PROJECT).jic
+FLASH_DEVICE ?= EPCS16
+FPGA_DEVICE ?= EP4CE10
+
+flash: $(SOF)
+	$(PYTHON) ../tools/check_pins.py quartus/pins.tcl $(PIN_REPORT)
+	cd quartus && $(QUARTUS_CPF) -c -d $(FLASH_DEVICE) -s $(FPGA_DEVICE) output_files/$(PROJECT).sof output_files/$(PROJECT).jic
+	cd quartus && $(QUARTUS_PGM) -m jtag -c USB-Blaster -o "pvi;output_files/$(PROJECT).jic"
 	cd quartus && $(QUARTUS_PGM) -m jtag -c USB-Blaster -o "p;output_files/$(PROJECT).sof"
 
 clean:

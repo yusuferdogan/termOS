@@ -7,9 +7,10 @@ gerektiği** ve **neyi gösterdiği** yazılıdır.
 
 1. Kablolar: 6 jumper (NSS, MOSI, SCK, MISO, KEY_IRQ, GND; tablo `README.md`'de),
    VGA kablosu monitöre, FPGA kartının adaptörü takılı. **3,3 V pinleri bağlı değil.**
-2. FPGA'yı yükle (USB-Blaster takılıyken): `cd fpga && make program`
-   → "Configuration succeeded". Bu yükleme **geçicidir**: FPGA kartının gücü kesilirse
-   yeniden yüklenmelidir. Monitörde açılış ekranı ("TermOS" başlığı, renk örnekleri)
+2. FPGA: tasarım kartın konfigürasyon flash'ında kayıtlıdır (`make flash` ile yazıldı),
+   kart enerjilenince kendiliğinden yüklenir; USB-Blaster gerekmez. (RTL değiştiyse ya da
+   açılış ekranı gelmiyorsa: USB-Blaster takılıyken `cd fpga && make flash`; yalnızca
+   denemek için geçici yükleme `make program`.) Monitörde açılış ekranı ("TermOS" başlığı, renk örnekleri)
    görünür; kart üstü LED1 saniyede bir yanıp söner.
 3. Tek USB kablosu varsa şimdi kabloyu Discovery'ye tak. Firmware zaten yüklüyse
    yeniden yüklemek gerekmez; değilse `cd stm32 && make flash`.
@@ -177,11 +178,11 @@ sistem bilerek durur. RESET'ten sonra az önce `sync` edilen dosyalar yine durur
 
 | Belirti | Olası neden / yapılacak |
 |---|---|
-| Monitörde "sinyal yok" | FPGA yüklü değil (güç kesilmiş olabilir): `make program`. K5 (DEV-OE) basılıyken renk çubukları çıkıyorsa VGA yolu sağlam |
+| Monitörde "sinyal yok" | FPGA yüklenmemiş: adaptörü kontrol et, gerekirse `make program` / `make flash`. K5 (DEV-OE) basılıyken renk çubukları çıkıyorsa VGA yolu sağlam |
 | Açılış ekranı var ama STM32'den yazı gelmiyor, kırmızı LED yanık | SPI kabloları ya da GND; FPGA yeniden yüklendiyse Discovery'ye RESET |
 | ktest'te `grafik (/dev/gfx)` FAIL | FPGA'da eski tasarım var: `make build && make program` |
 | `make flash` "device busy" / bağlanamıyor | `termkey.py` açık: Ctrl+] ile kapat |
 | `make program` "cable not detected" | USB-Blaster takılı değil |
 | Tuşlar gitmiyor | `termkey.py` penceresi seçili mi; Discovery'nin USB kablosu takılı mı |
 | Buzzer ötüyor | Bu kartta FPGA'dan tamamen susturulamıyor (`docs/PIN_CHECKLIST.md`) |
-| K1 (nCONFIG) butonuna basıldı | FPGA tasarımı silindi: yeniden `make program`. Reset için K4 (DEV-CLR) kullanılır |
+| K1 (nCONFIG) butonuna basıldı | FPGA flash'tan yeniden yüklenir (ekran temizlenir, açılış ekranı gelir); Discovery'de RESET'e bas. Reset için K4 (DEV-CLR) kullanılır |

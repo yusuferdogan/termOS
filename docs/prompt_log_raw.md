@@ -559,3 +559,9 @@ taktım
 a ve b yi denedim tam olarak dediğin gibi oldu. termkey i de kapattım
 ~~~~
 
+## #089 — 2026-12-02 21:10:38 (oturum 0d869941)
+
+~~~~text
+fpga yüklemesini kalıcı yap kabloyu mu taktım
+~~~~
+

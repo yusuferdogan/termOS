@@ -69,9 +69,16 @@ jtagconfig -n
   `EP4CE10E22C8N`.
 - "Unable to read device chain - JTAG chain broken" hatası: FPGA kartı enerjisiz.
   USB-Blaster kartı beslemez.
-- Kart enerjilenince flash'taki fabrika demosu yüklenir (7 segmentte "7654 3210",
-  buzzer öter). Flash (EPCS16 / M25P16) silinmedi.
-- K1 "nCONFIG" butonu da demoyu geri yükler; JTAG ile yüklenen tasarım silinir.
+- Kart enerjilenince konfigürasyon flash'ındaki (EPCS16 / M25P16) tasarım yüklenir.
+  2026-12-02'ye kadar bu fabrika demosuydu (7 segmentte "7654 3210", buzzer öter); o gün
+  `make flash` ile TermOS tasarımı yazıldı, **fabrika demosu silindi** (yedeği alınmadı).
+- K1 "nCONFIG" butonu FPGA'yı flash'tan yeniden yükler; `make program` ile geçici
+  yüklenmiş tasarım silinir.
+- Kalıcı yükleme: `quartus_cpf` `.sof` dosyasını `.jic`'e çevirir (flash türü EPCS16, kart
+  baskısından; programlayıcının okuduğu silikon kimliği 0x14 bunu doğruladı), `quartus_pgm`
+  JTAG üzerinden FPGA'ya geçici bir "Serial Flash Loader" koyup flash'ı siler, yazar ve
+  CRC ile doğrular (~20 sn). Bu yükleyici Quartus'un programlama aracıdır, tasarımın
+  parçası değildir.
 
 ### Discovery kartı (ST-LINK, SWD)
 

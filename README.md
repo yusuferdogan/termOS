@@ -6,7 +6,7 @@ ekran kartıdır. İkisi SPI ile konuşur; sonuç, VGA monitörde 80x30 renkli m
 dosya sistemi, shell, metin editörü ve donanımda rasterleştirilen dönen bir 3B küptür.
 
 "Üretken Yapay Zeka ve Prompt Mühendisliği" dersi ödevidir. **Kodun tamamı Claude Code
-ile yazıldı**; süreç `docs/PROMPT_LOG.md` (24 açıklamalı kayıt) ve `docs/AI_REPORT.md`
+ile yazıldı**; süreç `docs/PROMPT_LOG.md` (25 açıklamalı kayıt) ve `docs/AI_REPORT.md`
 dosyalarında belgelidir.
 
 ![Simülasyondan grafik modu karesi](docs/img/stage14_gfx.png)
@@ -52,6 +52,7 @@ cd fpga
 make sim        # 11 testbench (Icarus Verilog)
 make build      # Quartus derlemesi + pin denetimi
 make program    # JTAG ile yükle (geçici: güç kesilince silinir)
+make flash      # konfigürasyon flash'ına yaz (kalıcı: kart bu tasarımla açılır)
 
 # STM32
 cd stm32
@@ -80,7 +81,8 @@ Adım adım gösterim: [`docs/DEMO.md`](docs/DEMO.md).
 
 - PS/2 yolu simülasyonda ve `ktest` ile sınandı ama **gerçek bir PS/2 klavyeyle
   denenmedi** (klavye bulunamadı); gösterimde tuşlar `termkey.py` ile gönderilir.
-- FPGA tasarımı karta yalnızca geçici (SRAM) yüklenir; kalıcı yükleme kurulmadı.
+- FPGA tasarımı konfigürasyon flash'ına yazıldı (`make flash`, CRC doğrulamalı); güç kesilip
+  açıldıktan sonra kendiliğinden yüklendiği **henüz monitörde doğrulanmadı**.
 - Yapılmayan opsiyonel işler: ivmeölçer (`accel`), `uart_rx`, MPU ile bellek koruması.
 - Grafik 160x120 ve kanal başına 1 bit (8 renk): kenarlar basamaklıdır, dönerken 4
   piksellik adımlarla kayar.
