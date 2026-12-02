@@ -583,3 +583,9 @@ gücü kesip açtım, termos ekranı geldi reset e de bastım dedıklerın oldu
 Şimdi bu işi Üretken Yapay Zeka ve Prompt Mühendisliği dersi için yaptık. Bu derste ne yaptığından çok AI ile bunu nasıl yaptığın önemli. ondan dolayı contex'leri kaydetmeni istemiştim. Odev ilanının pdf ini masaüstüne odev.pdf olarak ekledim. Biz 2. seçeneği yapmış olduk. Şimdi senden bu bilgilerle bana bir sunum dosyası hazırlamanı istiyorum ppt formatında. Sunuma sadece sunucunun göreceği açıklama metinlerini de eklemeni istiyorum
 ~~~~
 
+## #093 — 2026-12-02 21:43:31 (oturum 0d869941)
+
+~~~~text
+YUSUF ERDOĞAN [numara] o dökümanı da hazırla lütfen
+~~~~
+
