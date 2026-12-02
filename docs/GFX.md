@@ -125,4 +125,20 @@ shell komutu. Sürücü sahtedir; FPGA'nın kendisi burada sınanmaz.
 - Mod değişimi anında uygulanır (vsync beklemez): değiştiği karede bir kez yırtılma olabilir.
 - Dolu FIFO'ya gelen komut sessizce atılır; `/dev/gfx` bunu önler ama SPI'ı doğrudan
   kullanan bir kod (yok) dikkat etmelidir.
-- Ekran koruyucu yapılmadı (opsiyoneldi).
+- Ekran koruyucuya geçişte ilk karede (1/60 sn) tamponda kalan eski görüntü görünebilir.
+
+## 5. Ekran koruyucu (Aşama 15 eki)
+
+Shell, istemde tuş beklerken `sys_poll(0, 60000)` kullanır. Süre dolarsa `cube_saver()`
+çağrılır: `/dev/gfx` açılır, **mod 1** (yalnızca grafik) seçilir, küp döner; ilk tuşta
+(tuş okunup atılır) aygıt kapanır ve FPGA metin moduna döner.
+
+Metin ekranını saklayıp geri yüklemek gerekmez: mod 1'de metin belleği gösterilmez ama
+silinmez, ve koruyucu tty'ye tek bayt yazmaz. Bu yüzden uyanınca ekran, yarım yazılmış
+komut satırı ve imleç dahil, bıraktığın gibidir. `/dev/gfx` açıkken başka görevlerin tty
+çıktısı çizilmediği için koruyucu sırasında arka planda yazılan bir şey (ör. `[SYNC]`
+işareti) görünmez.
+
+Yalnızca shell isteminde çalışır; `edit`, `top`, `snake`, `cube` içinde devreye girmez.
+Testler: `test_snake.c` içinde `test_saver` (gönderilen baytlar, tty'ye yazılmadığı, tuşun
+yutulduğu, ekranın korunduğu, FPGA cevap vermezse shell'in sürdüğü).

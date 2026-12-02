@@ -20,6 +20,7 @@
  * Yeni komut eklemek: bir cmd_* fonksiyonu yaz, commands[] tablosuna satir ekle.
  */
 #include "shell.h"
+#include "snake.h"
 #include "cube.h"
 #include "edit.h"
 #include "errtext.h"
@@ -652,6 +653,17 @@ static int cmd_cube(int argc, char **argv)
     return r < 0 ? fail("/dev/gfx", r) : 0;
 }
 
+static int cmd_snake(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    if (!interactive_only("snake")) {
+        return -E_INVAL;
+    }
+    (void)snake_main();                 /* q'ya basilana kadar donmez */
+    return 0;
+}
+
 /* Once dosya sistemini kaydeder: reset RAM'deki degisiklikleri siler. */
 static int cmd_reboot(int argc, char **argv)
 {
@@ -790,6 +802,7 @@ static const command_t commands[] = {
     { "reboot", "",                 "kaydeder ve yeniden baslatir",             cmd_reboot, 0, 0 },
     { "panic",  "",                 "bilerek hata olusturur: panik ekrani",     cmd_panic, 0, 0 },
     { "cube",   "[-w]",             "donen 3B kup; -w tel kafes (q: cikis)",    cmd_cube,  0, 1 },
+    { "snake",  "",                 "yilan oyunu (oklar; p: duraklat, q: cikis)", cmd_snake, 0, 0 },
     { "accel",  "",                 "ivmeolcer (surucusuyle birlikte)",         cmd_later, 0, 7 },
 };
 
@@ -955,6 +968,13 @@ void shell_main(void)
         out_fail = 0;
         le_begin(&editor, prompt());
         do {
+            /* Ekran koruyucu: istemde uzun sure tus gelmezse kup doner. Baslayamazsa
+             * (FPGA cevap vermiyor) sessizce gecilir; bir sonraki sure dolumunda yine denenir. */
+            if (sys_poll(0, CUBE_SAVER_MS) == 0) {
+                (void)cube_saver();
+                state = LE_MORE;
+                continue;
+            }
             if (sys_read(0, &key, 1) != 1) {
                 return;                 /* giris bitti (yalnizca testlerde) */
             }

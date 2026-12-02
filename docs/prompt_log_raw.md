@@ -541,3 +541,9 @@ titreme var biraz. fps 59
 hepsini denedim oldu, aşama 15 planla uygula
 ~~~~
 
+## #086 — 2026-12-02 20:41:01 (oturum 0d869941)
+
+~~~~text
+snake ve ekran koruyucuyu da ekle ama ben fpga dan gucu kesmek zorunda kaldım. USB yi şimdi Blaster a takıyorum işlemci için haber ver ona takarım
+~~~~
+

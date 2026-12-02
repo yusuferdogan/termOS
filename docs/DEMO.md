@@ -134,6 +134,24 @@ perspektifle izdüşürür ve arkaya bakan yüzleri eler (FPU ile); FPGA üçgen
 piksel boyar (kenar fonksiyonları, çarpmasız) ve vsync'te tampon değiştirir. Üstteki
 yazı metin katmanıdır, grafiğin üstüne bindirilir. 59 FPS = monitörün tam kare hızı.
 
+## 7b. Oyun ve ekran koruyucu (isteğe bağlı, 1 dk)
+
+```
+snake
+```
+
+**Görülen:** mavi çerçeve içinde yeşil yılan (başı sarı), kırmızı yem; üstte skor. Oklar
+(ya da `wasd`) yön, `p` duraklat, `q` çıkış. Duvara ya da kendine çarpınca "OYUN BITTI";
+`r` yeniden başlatır.
+
+**Ekran koruyucu:** shell isteminde 60 saniye hiçbir tuşa basma: küp kendiliğinden
+dönmeye başlar. Herhangi bir tuşa bas: metin ekranı kaldığı yerden geri gelir (o tuş
+komut satırına yazılmaz).
+
+**Anlatılacak:** oyun metin modunda ve yalnızca sistem çağrılarıyla yazıldı (süreli tuş
+bekleme: `poll`). Ekran koruyucu yalnızca grafik katmanını açar; metin belleği FPGA'da
+olduğu gibi durduğu için ekranı saklayıp geri yüklemek gerekmez.
+
 ## 8. Panik ekranı (30 sn, en sona)
 
 ```
@@ -151,7 +169,7 @@ sistem bilerek durur. RESET'ten sonra az önce `sync` edilen dosyalar yine durur
 
 - `cd fpga && make sim` : 11 testbench PASS; `make frame` ve `docs/img/` altındaki
   kareler simülasyondan alınan gerçek VGA çıktılarıdır.
-- `cd stm32 && make test` : 8 test takımı; shell, editör ve `cube` PC'de gerçek VFS +
+- `cd stm32 && make test` : 9 test takımı; shell, editör, `cube` ve `snake` PC'de gerçek VFS +
   TermFS ile çalıştırılır.
 - `docs/img/stage2_monitor.jpg` : monitör fotoğrafı (Aşama 2).
 

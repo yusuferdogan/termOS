@@ -106,7 +106,12 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
   açıda ekranın içinde kalır); ek tuş `w` (tel kafes aç/kapa); `sin`/`cos` kendi
   polinomu. `/dev/gfx`: yazma = tam komutlar (0x10–0x14), okuma = çizim ve SWAP bitene
   kadar bekle; tek açılış; kapanınca metin modu; açıkken **başka görevlerin** tty çıktısı
-  çizilmez (sahibi yazabilir: başlık satırı için gerekli). Ekran koruyucu yapılmadı.
+  çizilmez (sahibi yazabilir: başlık satırı için gerekli).
+- **Ekran koruyucu (Aşama 15 eki):** yalnızca **shell isteminde** çalışır: 60 sn
+  (`CUBE_SAVER_MS`) tuş gelmezse `cube_saver()` küpü **mod 1**'de (yalnızca grafik) gösterir
+  ve tty'ye hiçbir şey yazmaz; metin belleğine dokunulmadığı için ilk tuşta ekran (yarım
+  yazılmış komut satırı dahil) olduğu gibi geri gelir. Uyandıran tuş yutulur. `edit`, `top`,
+  `snake` çalışırken devreye girmez. FPGA cevap vermezse sessizce geçilir.
 
 **FPGA bellek bütçesi (Quartus raporu, Aşama 14):**
 
@@ -175,7 +180,7 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
   20 ms'de bir yoklar ve karakterleri aynı kuyruğa koyar. Araç her erişimde işlemciyi ~25 ms durdurur: işlemci çalışırken ST-LINK RAM'in ilk 16 KB'ının ötesini doğru okumuyor (ölçüldü 2026-12-02, nedeni bilinmiyor; hata ayıklayıcıyla RAM okurken de önce `halt`). PS/2 yolunun yerine geçmez,
   yanında durur), `flash` (sektör silme/yazma), `led`,
   `button`, `accel` (kart üstü LIS3DSH, SPI1).
-- **Uygulamalar:** `shell`, `edit` (metin editörü), `top`, opsiyonel `snake`.
+- **Uygulamalar:** `shell`, `edit` (metin editörü), `top`, `cube`, `snake`.
   Ayrıntılar bölüm 2.3'te.
 
 ### 2.3 TermOS işletim sistemi tasarımı
@@ -329,7 +334,7 @@ CCM'ye DMA erişemez; bu projede DMA kullanılmadığı için sorun değil.
 #### 2.3.6 Shell
 - İstem: `termos:/home$ `. Satır düzenleme ve 8 komutluk geçmiş.
 - Komut tablosu yapısı (ad, açıklama, fonksiyon) ile kolay genişleme.
-- Komutlar: `help, clear, ls, cd, pwd, cat, echo, mkdir, rm, mv, touch, edit, cube,
+- Komutlar: `help, clear, ls, cd, pwd, cat, echo, mkdir, rm, mv, touch, edit, cube, snake,
   sync, df, ps, top, uptime, free, led, accel, color, panic, reboot`.
 - Yönlendirme: `echo merhaba > a.txt`, `>>` ekleme.
 - Scriptler: `sh dosya.sh` satır satır çalıştırır, `#` yorum satırıdır.
@@ -346,6 +351,12 @@ CCM'ye DMA erişemez; bu projede DMA kullanılmadığı için sorun değil.
   yazıldı: `apps/top.c` saniyede bir `/proc/tasks` okuyup %CPU gösterir; üçü de `edit` gibi
   betikten ve yönlendirmeyle çalışmaz; `reboot` önce `sync` yapar, `panic` yapmaz.) `ktest` shell komutu **olmadı**: çekirdek içi çalıştığı için açılışta
   otomatik çalışmayı sürdürür. `apps/demo.c` silindi.
+- **`snake` (Aşama 15 eki; `apps/snake.c`, `tests/test_snake.c`):** metin modunda, yalnızca
+  sistem çağrılarıyla. Alan 38 x 26 hücre, hücre = 2 sütun (ekranda kare); hücreler yazı
+  rengi = arka plan rengi olacak şekilde basılır. Zamanlama `sys_poll` ile: adım 150 ms,
+  her yemde 3 ms kısalır, en az 60 ms. Tuşlar: oklar ya da `wasd`, `p` duraklat, `r`
+  (oyun bitince) yeniden, `q` / Esc / Ctrl+C çıkış. Kuyruğun o adımda boşalttığı hücreye
+  girilebilir. `edit` gibi betikten ve yönlendirmeyle çalışmaz. Skor kaydedilmez.
 
 #### 2.3.7 Metin editörü (`edit`)
 - nano benzeri, tam ekran, ham tty modu. Üstte dosya adı ve "değişti" işareti,
@@ -470,7 +481,7 @@ fpga/quartus/   project.tcl (projeyi kurar; .qpf/.qsf üretilir, repoya girmez),
 stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
-stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell, editör, top, cube ve /dev/gfx)
+stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell, editör, top, cube ve /dev/gfx, snake ve ekran koruyucu)
 tools/          yardımcı scriptler (termkey.py: PC'den tuş gönderme, tfsdump.c: karttan indirilen TermFS görüntüsünü PC'de inceleme, check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
 README.md       proje özeti, kurulum, doğrulama durumu
 docs/           mimari, DEMO.md, AI_REPORT.md, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, VFS.md, TERMFS.md, SHELL.md, EDIT.md, PANIC.md, GFX.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
@@ -568,4 +579,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **15 tamam: yol haritası bitti** (Aşama 15: `README.md`, `docs/DEMO.md`, `docs/AI_REPORT.md`; opsiyonel snake ve ekran koruyucu yapılmadı; gösterim akışı baştan sona tek seferde prova edilmedi. Açık kalanlar: Aşama 6'nın gerçek PS/2 klavyeli denemesi; FPGA yüklemesi geçici (SRAM), güç kesilince `make program` gerekir. Aşama 14: grafik modu, rasterizer, `cube`; `make sim` 11 testbench PASS, `make test` 8 takım PASS (test_cube 161 kontrol), Quartus 29/46 M9K; kartta ktest 17/17; kullanıcı monitörde dönen dolu küpü, tel kafesi ve tuşları doğruladı, 59 FPS, 2026-12-02; kenarlarda basamaklanma bilinen sınır. Aşama 13: panik ekranı, `top`, `reboot`; `make test` PASS, test_top 124 kontrol; kartta ktest 16/16, `panic` sonrası `k_panic_text` ST-LINK ile okundu (neden, görev, PC doğru), `reboot` sonrası dosya duruyor 2026-12-02; kullanıcı monitörde doğruladı. Aşama 12: editör; `make test` PASS, test_edit 209 kontrol; kartta `termkey --send` ile yazılıp kaydedilen dosya reset sonrası flash'tan doğru geldi 2026-12-02; kullanıcı monitörde doğruladı. Aşama 11: shell; `make test` PASS, test_shell 372 kontrol; kartta ktest 15/15, komutlar/betikler/yönlendirme/geçmiş ST-LINK ile dosya sistemindeki etkilerinden doğrulandı 2026-12-02; kullanıcı monitörde doğruladı. Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; kartta ktest 15/15, kayıt ~1,2 s; reset sonrası dosyaların durduğunu kullanıcı monitörde doğruladı 2026-12-02. Kullanıcının ilk denemesinde bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor (PROMPT_LOG [017]). Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **15 tamam: yol haritası bitti** (Aşama 15: `README.md`, `docs/DEMO.md`, `docs/AI_REPORT.md`; ek olarak `snake` ve ekran koruyucu: `make test` 9 takım PASS, test_snake 1235 kontrol, **kartta ve monitörde henüz denenmedi**; gösterim akışı baştan sona tek seferde prova edilmedi. Açık kalanlar: Aşama 6'nın gerçek PS/2 klavyeli denemesi; FPGA yüklemesi geçici (SRAM), güç kesilince `make program` gerekir. Aşama 14: grafik modu, rasterizer, `cube`; `make sim` 11 testbench PASS, `make test` 8 takım PASS (test_cube 161 kontrol), Quartus 29/46 M9K; kartta ktest 17/17; kullanıcı monitörde dönen dolu küpü, tel kafesi ve tuşları doğruladı, 59 FPS, 2026-12-02; kenarlarda basamaklanma bilinen sınır. Aşama 13: panik ekranı, `top`, `reboot`; `make test` PASS, test_top 124 kontrol; kartta ktest 16/16, `panic` sonrası `k_panic_text` ST-LINK ile okundu (neden, görev, PC doğru), `reboot` sonrası dosya duruyor 2026-12-02; kullanıcı monitörde doğruladı. Aşama 12: editör; `make test` PASS, test_edit 209 kontrol; kartta `termkey --send` ile yazılıp kaydedilen dosya reset sonrası flash'tan doğru geldi 2026-12-02; kullanıcı monitörde doğruladı. Aşama 11: shell; `make test` PASS, test_shell 372 kontrol; kartta ktest 15/15, komutlar/betikler/yönlendirme/geçmiş ST-LINK ile dosya sistemindeki etkilerinden doğrulandı 2026-12-02; kullanıcı monitörde doğruladı. Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; kartta ktest 15/15, kayıt ~1,2 s; reset sonrası dosyaların durduğunu kullanıcı monitörde doğruladı 2026-12-02. Kullanıcının ilk denemesinde bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor (PROMPT_LOG [017]). Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

@@ -212,12 +212,16 @@ static void show_fps(uint32_t fps)
     (void)sys_write(1, line, n);
 }
 
-int cube_main(int wire)
+/* saver != 0: ekran koruyucu. Yalnizca grafik katmani gosterilir (GFX_MODE 1) ve
+ * tty'ye hicbir sey yazilmaz: metin bellegi oldugu gibi kalir, cikista ekran
+ * eski haliyle geri gelir. Herhangi bir tus cikarir (tus tuketilir). */
+static int cube_run(int wire, int saver)
 {
     static const char enter_seq[] = ESC "[0m" ESC "[2J" ESC "[?25l" ESC "[33m" ESC "[1;2H"
                                     "cube" ESC "[0m" "  q: cikis  oklar: donme hizi  w: tel kafes";
     static const char leave_seq[] = ESC "[0m" ESC "[2J" ESC "[H" ESC "[?25h";
     static const uint8_t mode_overlay[2] = { GPU_OP_GFX_MODE, GFX_MODE_OVERLAY };
+    static const uint8_t mode_gfx[2] = { GPU_OP_GFX_MODE, GFX_MODE_GFX };
     static uint8_t pkt[CUBE_PKT_MAX];
     float    ax = 0.5f;
     float    ay = 0.6f;
@@ -234,8 +238,11 @@ int cube_main(int wire)
     if (fd < 0) {
         return fd;
     }
-    (void)sys_write(1, enter_seq, sizeof enter_seq - 1);
-    result = sys_write(fd, mode_overlay, sizeof mode_overlay);
+    if (!saver) {
+        (void)sys_write(1, enter_seq, sizeof enter_seq - 1);
+    }
+    result = saver ? sys_write(fd, mode_gfx, sizeof mode_gfx)
+                   : sys_write(fd, mode_overlay, sizeof mode_overlay);
     t0 = sys_uptime_ms();
     while (result >= 0 && !quit) {
         uint32_t n = cube_build(ax, ay, wire, pkt);
@@ -253,7 +260,7 @@ int cube_main(int wire)
         ay = wrap(ay + wy);
         frames++;
         now = sys_uptime_ms();
-        if (now - t0 >= FPS_PERIOD_MS) {
+        if (!saver && now - t0 >= FPS_PERIOD_MS) {
             show_fps(frames * 1000u / (now - t0));
             frames = 0;
             t0 = now;
@@ -261,6 +268,10 @@ int cube_main(int wire)
         while (!quit && sys_poll(0, 0) > 0) {
             if (sys_read(0, &key, 1) != 1) {
                 quit = 1;               /* dosya sonu (yalnizca testlerde) */
+                break;
+            }
+            if (saver) {
+                quit = 1;
                 break;
             }
             switch (key) {
@@ -285,6 +296,18 @@ int cube_main(int wire)
         }
     }
     (void)sys_close(fd);                /* aygit kapaninca metin moduna doner */
-    (void)sys_write(1, leave_seq, sizeof leave_seq - 1);
+    if (!saver) {
+        (void)sys_write(1, leave_seq, sizeof leave_seq - 1);
+    }
     return result < 0 ? result : 0;
+}
+
+int cube_main(int wire)
+{
+    return cube_run(wire, 0);
+}
+
+int cube_saver(void)
+{
+    return cube_run(0, 1);
 }

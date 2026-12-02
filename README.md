@@ -6,7 +6,7 @@ ekran kartıdır. İkisi SPI ile konuşur; sonuç, VGA monitörde 80x30 renkli m
 dosya sistemi, shell, metin editörü ve donanımda rasterleştirilen dönen bir 3B küptür.
 
 "Üretken Yapay Zeka ve Prompt Mühendisliği" dersi ödevidir. **Kodun tamamı Claude Code
-ile yazıldı**; süreç `docs/PROMPT_LOG.md` (23 açıklamalı kayıt) ve `docs/AI_REPORT.md`
+ile yazıldı**; süreç `docs/PROMPT_LOG.md` (24 açıklamalı kayıt) ve `docs/AI_REPORT.md`
 dosyalarında belgelidir.
 
 ![Simülasyondan grafik modu karesi](docs/img/stage14_gfx.png)
@@ -19,7 +19,7 @@ dosyalarında belgelidir.
 | **Çekirdek** (ARM Thumb-2 assembly) | preemptive zamanlayıcı (4 öncelik, 8 görev), PendSV bağlam değişimi, FPU bağlamı, mutex / semafor / mesaj kuyruğu, SVC sistem çağrıları (22 çağrı), ayrıcalıksız görevler, panik ekranı |
 | **Sürücüler** (assembly) | SPI2, GPU, grafik, klavye, flash, LED, GPIO |
 | **Sistem** (C11) | tty + ANSI konsol, VFS, devfs, procfs, **TermFS** (kendi dosya sistemimiz, RAM'de çalışır, flash'a snapshot alır) |
-| **Uygulamalar** (C, yalnızca sistem çağrıları) | shell (geçmiş, yönlendirme, betikler), `edit`, `top`, `cube` |
+| **Uygulamalar** (C, yalnızca sistem çağrıları) | shell (geçmiş, yönlendirme, betikler), `edit`, `top`, `cube`, `snake`; 60 sn boşta kalınca ekran koruyucu |
 
 Mimari şeması ve bütün tasarım kararları: [`CLAUDE.md`](CLAUDE.md).
 
@@ -55,7 +55,7 @@ make program    # JTAG ile yükle (geçici: güç kesilince silinir)
 
 # STM32
 cd stm32
-make test       # PC'de 8 birim testi takımı
+make test       # PC'de 9 birim testi takımı
 make            # firmware
 make flash      # ST-LINK ile yükle
 ```
@@ -70,10 +70,10 @@ Adım adım gösterim: [`docs/DEMO.md`](docs/DEMO.md).
 | Ne | Nasıl | Sonuç |
 |---|---|---|
 | FPGA modülleri | 11 kendini kontrol eden testbench | PASS |
-| Taşınabilir C kodu | 8 PC test takımı, ~66 000 kontrol | PASS |
+| Taşınabilir C kodu | 9 PC test takımı, ~67 000 kontrol | PASS |
 | Çekirdek ve sürücüler | kartta açılışta çalışan `ktest`, 17 test | 17/17 PASS |
 | FPGA kaynakları | Quartus raporu | 2282 / 10320 LE, 29 / 46 M9K, Fmax 76 MHz |
-| Firmware | `arm-none-eabi-size` | ~44 KB kod |
+| Firmware | `arm-none-eabi-size` | ~46 KB kod |
 | Monitörde | kullanıcı gözlemi (her aşamada) | metin, shell, editör, kalıcı dosyalar, panik ekranı, `top`, 59 FPS dönen küp |
 
 **Bilinen eksikler** (dürüst liste):
@@ -81,8 +81,8 @@ Adım adım gösterim: [`docs/DEMO.md`](docs/DEMO.md).
 - PS/2 yolu simülasyonda ve `ktest` ile sınandı ama **gerçek bir PS/2 klavyeyle
   denenmedi** (klavye bulunamadı); gösterimde tuşlar `termkey.py` ile gönderilir.
 - FPGA tasarımı karta yalnızca geçici (SRAM) yüklenir; kalıcı yükleme kurulmadı.
-- Yapılmayan opsiyonel işler: `snake`, ekran koruyucu, ivmeölçer (`accel`), `uart_rx`,
-  MPU ile bellek koruması.
+- `snake` ve ekran koruyucu PC testlerinden geçti; **kartta ve monitörde henüz denenmedi**.
+- Yapılmayan opsiyonel işler: ivmeölçer (`accel`), `uart_rx`, MPU ile bellek koruması.
 - Grafik 160x120 ve kanal başına 1 bit (8 renk): kenarlar basamaklıdır, dönerken 4
   piksellik adımlarla kayar.
 - Aşama 10'da bir kez bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor
@@ -113,8 +113,8 @@ docs/     tasarım belgeleri, DEMO.md, AI_REPORT.md, PROMPT_LOG.md, prompt_log_r
 | Verilog (RTL) | ~2 200 |
 | Verilog (testbench) | ~3 300 |
 | ARM assembly | ~4 100 |
-| C (sistem + uygulamalar) | ~6 800 |
-| C (PC testleri) | ~4 400 |
+| C (sistem + uygulamalar) | ~7 200 |
+| C (PC testleri) | ~5 100 |
 
 ## Lisans ve üçüncü taraf
 

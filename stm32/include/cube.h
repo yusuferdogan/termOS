@@ -34,4 +34,10 @@ uint32_t cube_build(float ax, float ay, int wire, uint8_t *pkt);
  * 0 doner; /dev/gfx acilamaz ya da FPGA cevap vermezse negatif hata kodu. */
 int cube_main(int wire);
 
+/* Ekran koruyucu: shell isteminde CUBE_SAVER_MS boyunca tusa basilmazsa cagrilir.
+ * Kupu yalnizca grafik katmaninda gosterir; metin ekranina dokunmaz. Ilk tusta
+ * doner (tus tuketilir, shell'e gitmez). Donus cube_main gibi. */
+#define CUBE_SAVER_MS   60000u
+int cube_saver(void);
+
 #endif /* CUBE_H */
