@@ -142,7 +142,11 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
 - **Sürücüler:** `gpu` (SPI2 + mutex; tüm ekran erişimi buradan), `kbd`
   (KEY_IRQ → EXTI11 → semafor → yüksek öncelikli klavye görevi → karakter kuyruğu;
   kesme içinde SPI kullanılmaz. Scancode set 2 → ASCII, ABD düzeni; Shift, Ctrl,
-  Caps Lock, oklar, Home/End, Delete, PgUp/PgDn; özel tuş kodları `kernel_layout.h`'de), `flash` (sektör silme/yazma), `led`,
+  Caps Lock, oklar, Home/End, Delete, PgUp/PgDn; özel tuş kodları `kernel_layout.h`'de.
+  **Hata ayıklama girişi** (PS/2 klavye yokken, 2026-12-02): `tools/termkey.py` PC'de basılan
+  tuşları OpenOCD/ST-LINK ile RAM'deki `kbd_inject` kutusuna yazar; klavye görevi kutuyu
+  20 ms'de bir yoklar ve karakterleri aynı kuyruğa koyar. PS/2 yolunun yerine geçmez,
+  yanında durur), `flash` (sektör silme/yazma), `led`,
   `button`, `accel` (kart üstü LIS3DSH, SPI1).
 - **Uygulamalar:** `shell`, `edit` (metin editörü), `top`, opsiyonel `snake`.
   Ayrıntılar bölüm 2.3'te.
@@ -371,7 +375,7 @@ stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
 stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, ANSI ayrıştırıcı, satır disiplini)
-tools/          yardımcı scriptler (check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
+tools/          yardımcı scriptler (termkey.py: PC'den tuş gönderme, check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
 docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, TERMFS.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
 .claude/        hook ayarı (prompt günlüğü otomasyonu)
 ```
@@ -467,4 +471,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **6** (kod yazıldı, simülasyon ve kartta ktest PASS; klavyeli donanım denemesi bekliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **6** (kod yazıldı, simülasyon ve kartta ktest PASS; PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

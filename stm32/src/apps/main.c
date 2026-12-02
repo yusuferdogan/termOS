@@ -8,7 +8,8 @@
  *   saat     sol ustte calisma suresi; saniyede bir gorev tablosu, mesgul
  *            sayaclari ve SPI denetimi
  *   cubuk    dort satirda farkli hizlarda donen cubuk; mavi LED'i 0,5 sn'de bir degistirir
- *   klavye   (drivers/kbd.S) FPGA'dan scancode okur, karaktere cevirir
+ *   klavye   (drivers/kbd.S) FPGA'dan scancode okur, karaktere cevirir; klavye yokken
+ *            PC'den ST-LINK ile gonderilen karakterleri de alir (tools/termkey.py)
  *   yazi     klavyeden gelen karakterleri ekranin altindaki alana yazar
  *   ktest    cekirdek oz-testi; bitince hic uyumayan iki "mesgul" gorev birakir
  *
@@ -65,6 +66,10 @@ OS_STACK_DEFINE(kbd_stack,   TASK_STACK);
 OS_STACK_DEFINE(echo_stack,  TASK_STACK);
 OS_STACK_DEFINE(spin_stack,  TASK_STACK);
 OS_STACK_DEFINE(ktest_stack, TASK_STACK);
+
+/* ST-LINK ile okunur: yazi gorevinin aldigi karakter sayisi ve son 8 karakter */
+volatile uint32_t echo_count;
+volatile uint8_t  echo_last[8];
 
 static uint32_t spi_checks;     /* saat gorevinin yaptigi STATUS yoklamasi */
 static uint32_t spi_bad;        /* 0x54 gelmeyen yoklama */
@@ -268,6 +273,8 @@ static void echo_task(void *arg)
         if (c < 0) {
             continue;
         }
+        echo_last[echo_count & 7u] = (uint8_t)c;
+        echo_count++;
 
         if (c >= 0x20 && c <= 0x7E) {
             gpu_putc_at((uint8_t)(TYPE_X + cx), (uint8_t)(ROW_TYPE + cy), (uint8_t)c, ATTR_NORMAL);
@@ -308,7 +315,7 @@ static void draw_static_screen(void)
     (void)gpu_clear(ATTR_NORMAL);
     (void)gpu_fill_rect(0, ROW_TITLE, GPU_COLS, 1, ' ', ATTR_TITLE);
     gpu_puts(2, ROW_TITLE, ATTR_TITLE, "--:--:--");
-    gpu_puts(14, ROW_TITLE, ATTR_TITLE, "TermOS - Asama 6: PS/2 klavye -> FPGA -> SPI -> STM32");
+    gpu_puts(14, ROW_TITLE, ATTR_TITLE, "TermOS - Asama 6: klavye (PS/2 ya da PC: termkey.py)");
 
     gpu_puts(2, ROW_HEAD, ATTR_LABEL, "Ayni anda calisan gorevler:");
     gpu_puts(44, ROW_HEAD, ATTR_LABEL, "ktest (cekirdek oz-testi):");

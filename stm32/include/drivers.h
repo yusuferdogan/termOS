@@ -7,6 +7,7 @@
 #ifndef DRIVERS_H
 #define DRIVERS_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "kernel_layout.h"
 
@@ -56,5 +57,20 @@ void    kbd_task(void *arg);            /* yuksek oncelikli gorev olarak calisti
 int     kbd_getc(uint32_t timeout_ms);  /* karakter (0..255) ya da -1 (zaman asimi) */
 uint8_t kbd_translate(uint8_t scancode);/* scancode -> karakter; karakter uretmiyorsa 0 */
 void    kbd_reset_state(void);          /* Shift/Ctrl/Caps durumunu sifirlar (ktest icin) */
+
+/* Hata ayiklama girisi (klavye yokken): PC, ST-LINK ile buf'a karakter koyup wr'yi
+ * artirir; klavye gorevi KBD_POLL_MS'de bir bakar ve karakterleri klavyeden gelmis
+ * gibi kuyruga koyar. Karakterler CEVRILMIS koddur (ASCII, KEY_*), scancode degil. */
+typedef struct {
+    volatile uint32_t wr;
+    volatile uint32_t rd;
+    volatile uint8_t  buf[KBD_INJ_LEN];
+} kbd_inject_t;
+_Static_assert(offsetof(kbd_inject_t, wr)  == KBD_INJ_WR,   "KBD_INJ_WR");
+_Static_assert(offsetof(kbd_inject_t, rd)  == KBD_INJ_RD,   "KBD_INJ_RD");
+_Static_assert(offsetof(kbd_inject_t, buf) == KBD_INJ_BUF,  "KBD_INJ_BUF");
+_Static_assert(sizeof(kbd_inject_t)        == KBD_INJ_SIZE, "KBD_INJ_SIZE");
+extern kbd_inject_t kbd_inject;
+void    kbd_inject_poll(void);          /* kutuyu bosaltir; kbd_task cagirir */
 
 #endif /* DRIVERS_H */

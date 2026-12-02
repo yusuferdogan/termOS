@@ -94,7 +94,7 @@ typedef struct {
 void ktest_regs_worker(void *arg);      /* arg: ktest_regs_arg_t * */
 
 /* ---- apps/ktest.c ---- */
-#define KTEST_COUNT     7
+#define KTEST_COUNT     8
 #define KTEST_NOT_RUN   0
 #define KTEST_PASS      1
 #define KTEST_FAIL      2

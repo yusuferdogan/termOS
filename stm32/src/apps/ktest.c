@@ -350,6 +350,30 @@ static int test_kbd(void)
     return 1;
 }
 
+/* 7: hata ayiklama girisi (kbd_inject). PC'nin yaptigini taklit eder: kutuya bayt
+ * koyar, wr'yi artirir; klavye gorevinin KBD_POLL_MS icinde okumasini bekler.
+ * 0 bayti gonderilir (surucu atlar) ki ekrandaki yazi alani kirlenmesin; karakterin
+ * kuyruga girip ekrana ciktigi tools/termkey.py ile kartta denenir. Uc tur x 7 bayt:
+ * sayac kutu boyunu (16) asar, sarma da sinanir. Son adim bozuk wr'nin atildigini dener. */
+static int test_inject(void)
+{
+    for (uint32_t round = 0; round < 3; round++) {
+        uint32_t wr = kbd_inject.wr;
+
+        CHECK(kbd_inject.rd == wr);
+        for (uint32_t i = 0; i < 7; i++) {
+            kbd_inject.buf[(wr + i) & (KBD_INJ_LEN - 1)] = 0;
+        }
+        kbd_inject.wr = wr + 7;
+        os_sleep(3 * KBD_POLL_MS);
+        CHECK(kbd_inject.rd == wr + 7);
+    }
+    kbd_inject.wr = kbd_inject.rd + KBD_INJ_LEN + 1;    /* olamayacak kadar ileri */
+    os_sleep(3 * KBD_POLL_MS);
+    CHECK(kbd_inject.rd == kbd_inject.wr);
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -361,6 +385,7 @@ static const struct {
     { "baglam (yazmaclar)", test_regs  },
     { "zaman dilimi",       test_slice },
     { "klavye cevirisi",    test_kbd   },
+    { "PC'den tus kutusu",  test_inject },
 };
 
 void ktest_task(void *arg)

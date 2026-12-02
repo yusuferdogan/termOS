@@ -22,6 +22,10 @@
  *   birakma E0 F0 <kod>
  *   Tus basili tutulursa klavye basma kodunu tekrar tekrar gonderir.
  *
+ * Hata ayiklama girisi: klavye yokken PC, ST-LINK uzerinden kbd_inject kutusuna
+ * cevrilmis karakter yazar (tools/termkey.py). Gorev her uyanista kutuya da bakar
+ * ve bulduklarini ayni kuyruga koyar; ust katmanlar farki gormez.
+ *
  * Tablolar bu dosyanin sonundadir. Ozel tuslarin kodlari (KEY_UP ...)
  * kernel_layout.h'dedir. Klavyenin Caps Lock isigi YANMAZ: FPGA klavyeye
  * komut gondermez; Caps Lock durumu burada tutulur.
@@ -60,6 +64,8 @@
         .balign 4
         .global kbd_raw_log
         .global kbd_raw_count
+        .global kbd_inject
+kbd_inject:     .space  KBD_INJ_SIZE            /* kbd_inject_t (drivers.h) */
 kbd_sem:        .space  8                       /* os_sem_t */
 kbd_queue:      .space  16                      /* os_queue_t */
 kbd_queue_buf:  .space  KBD_QUEUE_LEN * 4
@@ -160,6 +166,7 @@ kbd_task:
 1:      ldr     r0, =kbd_sem
         movs    r1, #KBD_POLL_MS
         bl      os_sem_wait             /* sonuc onemsiz: her durumda pine bakilir */
+        bl      kbd_inject_poll         /* PC'den gelen karakter var mi */
         ldr     r0, =GPIOB_BASE
         ldr     r0, [r0, #GPIO_IDR]
         tst     r0, #KEY_IRQ_MASK
@@ -194,6 +201,47 @@ kbd_task:
         bl      os_sleep
         b       1b
         .size   kbd_task, . - kbd_task
+        .ltorg
+
+/*
+ * void kbd_inject_poll(void)
+ *   Hata ayiklama kutusundaki (kbd_inject) okunmamis karakterleri klavye
+ *   kuyruguna tasir. 0 bayti atlanir; kuyruk doluysa karakter atilir.
+ *   WR - RD kutu boyundan buyukse (PC bozuk deger yazdiysa) kutu bosaltilir.
+ *   Bozar   : r0-r3, r12
+ *   Kesme   : yalnizca kbd_task'tan cagrilir. PC ayni anda yazabilir: PC yalnizca
+ *             WR ve BUF'a, burasi yalnizca RD'ye yazdigi icin kilit gerekmez
+ *             (PC once bayti, sonra WR'yi yazar).
+ *   r4 = kutunun adresi
+ */
+        .section .text.kbd_inject_poll, "ax", %progbits
+        .global kbd_inject_poll
+        .type   kbd_inject_poll, %function
+        .thumb_func
+kbd_inject_poll:
+        push    {r4, lr}
+        ldr     r4, =kbd_inject
+1:      ldr     r2, [r4, #KBD_INJ_RD]
+        ldr     r3, [r4, #KBD_INJ_WR]
+        subs    r1, r3, r2              /* okunmamis bayt sayisi */
+        beq     3f
+        cmp     r1, #KBD_INJ_LEN
+        bls     2f
+        str     r3, [r4, #KBD_INJ_RD]   /* gecersiz: hepsini at */
+        b       3f
+2:      and     r3, r2, #(KBD_INJ_LEN - 1)
+        add     r3, r3, r4
+        ldrb    r1, [r3, #KBD_INJ_BUF]
+        adds    r2, r2, #1
+        str     r2, [r4, #KBD_INJ_RD]
+        cmp     r1, #0
+        beq     1b
+        ldr     r0, =kbd_queue
+        movs    r2, #OS_NO_WAIT
+        bl      os_queue_send
+        b       1b
+3:      pop     {r4, pc}
+        .size   kbd_inject_poll, . - kbd_inject_poll
         .ltorg
 
 /*

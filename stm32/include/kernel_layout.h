@@ -147,9 +147,17 @@
 
 #define KBD_QUEUE_LEN       32      /* cevrilmis karakter kuyrugu */
 #define KBD_RAW_LOG         8       /* son ham scancode'lar (2'nin kuvveti) */
-#define KBD_POLL_MS         50      /* kesme kacarsa KEY_IRQ pinine bu aralikla bakilir */
+#define KBD_POLL_MS         20      /* kesme kacarsa KEY_IRQ pinine ve hata ayiklama kutusuna bu aralikla bakilir */
 #define KBD_DRAIN_MAX       32      /* bir uyanista en fazla okunan bayt */
 #define KBD_IRQ_PRIO        0x80    /* EXTI onceligi: SysTick/PendSV'den yuksek */
+
+/* Hata ayiklama girisi: PC, ST-LINK uzerinden bu kutuya karakter yazar
+ * (tools/termkey.py). Yazan yalnizca WR'yi ve BUF'i, kart yalnizca RD'yi degistirir. */
+#define KBD_INJ_LEN         16      /* kutu boyu (2'nin kuvveti) */
+#define KBD_INJ_WR          0       /* PC'nin yazdigi toplam bayt sayisi */
+#define KBD_INJ_RD          4       /* kartin okudugu toplam bayt sayisi */
+#define KBD_INJ_BUF         8       /* KBD_INJ_LEN bayt; indeks = sayac mod KBD_INJ_LEN */
+#define KBD_INJ_SIZE        (KBD_INJ_BUF + KBD_INJ_LEN)
 
 /* Istisna donus degeri: thread modu, PSP, FPU cercevesi yok */
 #define EXC_RETURN_THREAD_PSP   0xFFFFFFFD

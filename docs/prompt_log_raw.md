@@ -337,3 +337,15 @@ taktım yükle
 taktım. zaten henuz klavyem yok. usb/ps2 cevırıcı almam lazım
 ~~~~
 
+## #052 — 2026-12-02 12:33:12 (oturum 0d869941)
+
+~~~~text
+klavye bulamadım. klavyesiz ilerleyemez miyiz? burdan bir terminalle kod gondermek mumkun olmaz mı
+~~~~
+
+## #053 — 2026-12-02 12:35:27 (oturum 0d869941)
+
+~~~~text
+onaylıyorum
+~~~~
+
