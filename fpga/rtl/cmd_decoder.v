@@ -9,8 +9,19 @@
 //   0x05 CURSOR     x, y, mode
 //   0x06 FILL_RECT  x, y, w, h, ch, attr
 //   0x07 STATUS     -            (cevap bir sonraki baytta: {mesgul, 7'h54})
-// Grafik komutlari (0x10-0x15) Asama 14'te eklenecek; simdilik bilinmeyen
-// opcode sayilir.
+// Grafik komutlari (Asama 14):
+//   0x10 GFX_MODE   mode         (0 metin, 1 grafik, 2 grafik + metin; > 2 yok sayilir)
+//   0x11 GFX_CLEAR  color                       | burada islenmez: opcode ve
+//   0x12 LINE       x0 y0 x1 y1 color           | argumanlar komut FIFO'suna
+//   0x13 TRI        x0 y0 x1 y1 x2 y2 color     | yazilir, gfx_raster isler
+//   0x14 SWAP       -                           |
+//   0x15 GFX_STATUS -            (cevap bir sonraki baytta: bit 0 FIFO yaridan
+//                                 fazla dolu, bit 1 SWAP bekliyor, bit 2 rasterizer mesgul)
+//
+// FIFO'ya yazma "onayli"dir: komutun son bayti gelince gfx_commit, komut yarida
+// kalirsa (NSS yukseldi) ya da FIFO dolduysa gfx_abort verilir. Yani bir grafik
+// komutu ya tumuyle FIFO'ya girer ya da hic girmez (dolu FIFO'ya gelen komut
+// sessizce atilir; master GFX_STATUS bit 0'a bakarak bunu onler).
 //
 // Durum makinesi:
 //
@@ -22,6 +33,8 @@
 //        |                               +--(WRITE ve len > 0)--> S_DATA --(len bayt)--> S_OP
 //        |
 //        +--(bilinmeyen opcode)--> S_IGNORE  (NSS yukselene kadar her seyi yut)
+//
+//        +--(grafik 0x11-0x14)--> S_GFX  (argumanlar FIFO'ya) --(son arguman)--> S_OP
 //
 //      Her durumdan: NSS yukselirse (frame_end) -> S_OP, yarim komut iptal.
 //      NOP ve STATUS arguman almaz, S_OP'ta kalinir. Bir NSS cercevesinde
@@ -67,7 +80,17 @@ module cmd_decoder (
     output reg  [6:0]  cursor_x,        // 0..79
     output reg  [4:0]  cursor_y,        // 0..29
     output reg  [1:0]  cursor_mode,     // 0 gizli, 1 sabit, 2 yanip sonen
-    output wire        busy
+    output wire        busy,
+    // grafik: mod yazmaci, komut FIFO'su (yazma tarafi), rasterizer durumu
+    output reg  [1:0]  gfx_mode,        // 0 metin, 1 grafik, 2 grafik + metin
+    output wire        gfx_wr,
+    output wire [7:0]  gfx_wdata,
+    output wire        gfx_commit,
+    output wire        gfx_abort,
+    input  wire        gfx_full,
+    input  wire        gfx_half,        // FIFO yaridan fazla dolu
+    input  wire        gfx_swap_pending,
+    input  wire        gfx_busy
 );
 
     localparam COLS = 80;
@@ -81,13 +104,19 @@ module cmd_decoder (
                      OP_SCROLL    = 8'h04,
                      OP_CURSOR    = 8'h05,
                      OP_FILL_RECT = 8'h06,
-                     OP_STATUS    = 8'h07;
+                     OP_STATUS    = 8'h07,
+                     OP_GFX_MODE  = 8'h10,
+                     OP_GFX_CLEAR = 8'h11,
+                     OP_LINE      = 8'h12,
+                     OP_TRI       = 8'h13,
+                     OP_SWAP      = 8'h14,
+                     OP_GFX_STATUS = 8'h15;
 
     localparam [6:0] STATUS_ID    = 7'h54;      // 'T'; STATUS cevabi = {busy, STATUS_ID}
     localparam [7:0] CH_SPACE     = 8'h20;
     localparam [7:0] DEFAULT_ATTR = 8'h07;      // siyah zemin, beyaz yazi
 
-    localparam [1:0] S_OP = 2'd0, S_ARG = 2'd1, S_DATA = 2'd2, S_IGNORE = 2'd3;
+    localparam [2:0] S_OP = 3'd0, S_ARG = 3'd1, S_DATA = 3'd2, S_IGNORE = 3'd3, S_GFX = 3'd4;
 
     // Opcode'un arguman sayisi (WRITE icin veri baytlari haric). 7 = bilinmeyen.
     function [2:0] arg_count;
@@ -102,7 +131,29 @@ module cmd_decoder (
                 OP_CURSOR:    arg_count = 3'd3;
                 OP_FILL_RECT: arg_count = 3'd6;
                 OP_STATUS:    arg_count = 3'd0;
+                OP_GFX_MODE:  arg_count = 3'd1;
+                OP_GFX_STATUS: arg_count = 3'd0;
                 default:      arg_count = 3'd7;
+            endcase
+        end
+    endfunction
+
+    // Komut FIFO'suna giden grafik komutlari ve arguman sayilari
+    function is_gfx_op;
+        input [7:0] op;
+        begin
+            is_gfx_op = (op == OP_GFX_CLEAR) || (op == OP_LINE) || (op == OP_TRI) || (op == OP_SWAP);
+        end
+    endfunction
+
+    function [2:0] gfx_arg_count;
+        input [7:0] op;
+        begin
+            case (op)
+                OP_GFX_CLEAR: gfx_arg_count = 3'd1;
+                OP_LINE:      gfx_arg_count = 3'd5;
+                OP_TRI:       gfx_arg_count = 3'd7;
+                default:      gfx_arg_count = 3'd0;     // SWAP
             endcase
         end
     endfunction
@@ -122,7 +173,7 @@ module cmd_decoder (
     endfunction
 
     // --- durum makinesi yazmaclari
-    reg [1:0] state;
+    reg [2:0] state;
     reg [7:0] op;
     reg [2:0] arg_idx;
     reg [7:0] a0, a1, a2, a3, a4;       // ilk 5 arguman (sonuncusu rx_byte'tan alinir)
@@ -133,8 +184,13 @@ module cmd_decoder (
     reg [7:0] wattr;
     reg [7:0] wlen;
 
-    // --- STATUS cevabi bir sonraki baytta
+    // --- STATUS / GFX_STATUS cevabi bir sonraki baytta
     reg       status_sel;
+    reg       gstatus_sel;
+
+    // --- grafik komutu FIFO'ya aktariliyor
+    reg [2:0] gfx_left;                 // kalan arguman sayisi
+    reg       gfx_drop;                 // FIFO doldu: komut bitince atilacak
 
     // --- o an gonderilmekte olan bayt bir tus mu (yuklenirken FIFO doluydu ve
     //     STATUS cevabi secili degildi)
@@ -157,7 +213,18 @@ module cmd_decoder (
     reg [7:0]  fill_attr;               // son CLEAR'in rengi; SCROLL yeni satirlari bununla temizler
 
     assign busy    = eng_active;
-    assign tx_byte = status_sel ? {busy, STATUS_ID} : key_byte;
+    assign tx_byte = status_sel  ? {busy, STATUS_ID} :
+                     gstatus_sel ? {5'b0, gfx_busy, gfx_swap_pending, gfx_half} : key_byte;
+
+    // Komut FIFO'su: opcode (S_OP'ta) ve argumanlar (S_GFX'te) geldikleri cevrimde yazilir
+    wire gfx_first = (state == S_OP) && is_gfx_op(rx_byte);
+    wire gfx_last  = gfx_first ? (gfx_arg_count(rx_byte) == 3'd0) : (gfx_left == 3'd1);
+    wire gfx_lost  = gfx_full || (!gfx_first && gfx_drop);
+
+    assign gfx_wr     = rx_valid && !frame_end && (gfx_first || state == S_GFX);
+    assign gfx_wdata  = rx_byte;
+    assign gfx_commit = gfx_wr && gfx_last && !gfx_lost;
+    assign gfx_abort  = (frame_end && state == S_GFX) || (gfx_wr && gfx_last && gfx_lost);
     assign key_pop = rx_valid && !frame_end && (state == S_OP) &&
                      (rx_byte == OP_NOP) && sent_key;
 
@@ -177,6 +244,10 @@ module cmd_decoder (
             a0 <= 8'd0; a1 <= 8'd0; a2 <= 8'd0; a3 <= 8'd0; a4 <= 8'd0;
             wx <= 8'd0; wy <= 8'd0; wattr <= 8'd0; wlen <= 8'd0;
             status_sel    <= 1'b0;
+            gstatus_sel   <= 1'b0;
+            gfx_left      <= 3'd0;
+            gfx_drop      <= 1'b0;
+            gfx_mode      <= 2'd0;
             sent_key      <= 1'b0;
             sw_pending    <= 1'b0;
             sw_addr       <= 12'd0;
@@ -229,7 +300,7 @@ module cmd_decoder (
             // Gonderilen baytin tus olup olmadigini yukleme aninda kaydet
             // ---------------------------------------------------------------
             if (tx_load)
-                sent_key <= key_valid && !status_sel;
+                sent_key <= key_valid && !status_sel && !gstatus_sel;
 
             // ---------------------------------------------------------------
             // Komut cozucu
@@ -239,20 +310,39 @@ module cmd_decoder (
                 state      <= S_OP;
                 arg_idx    <= 3'd0;
                 status_sel <= 1'b0;
+                gstatus_sel <= 1'b0;
             end else if (rx_valid) begin
                 // STATUS cevabi yalnizca STATUS opcode'undan hemen sonraki baytta gider
-                status_sel <= (state == S_OP) && (rx_byte == OP_STATUS);
+                status_sel  <= (state == S_OP) && (rx_byte == OP_STATUS);
+                gstatus_sel <= (state == S_OP) && (rx_byte == OP_GFX_STATUS);
 
                 case (state)
                     // ---------------------------------------------------
                     S_OP: begin
                         op      <= rx_byte;
                         arg_idx <= 3'd0;
-                        case (arg_count(rx_byte))
-                            3'd0:    state <= S_OP;         // NOP, STATUS
-                            3'd7:    state <= S_IGNORE;     // bilinmeyen opcode
-                            default: state <= S_ARG;
-                        endcase
+                        if (is_gfx_op(rx_byte)) begin
+                            // grafik komutu: opcode bu cevrimde FIFO'ya yazildi
+                            gfx_left <= gfx_arg_count(rx_byte);
+                            gfx_drop <= gfx_full;
+                            state    <= (gfx_arg_count(rx_byte) == 3'd0) ? S_OP : S_GFX;
+                        end else begin
+                            case (arg_count(rx_byte))
+                                3'd0:    state <= S_OP;         // NOP, STATUS, GFX_STATUS
+                                3'd7:    state <= S_IGNORE;     // bilinmeyen opcode
+                                default: state <= S_ARG;
+                            endcase
+                        end
+                    end
+
+                    // ---------------------------------------------------
+                    // Grafik komutunun argumanlari: FIFO'ya (gfx_wr kombinasyonel)
+                    S_GFX: begin
+                        if (gfx_full)
+                            gfx_drop <= 1'b1;
+                        gfx_left <= gfx_left - 3'd1;
+                        if (gfx_left == 3'd1)
+                            state <= S_OP;
                     end
 
                     // ---------------------------------------------------
@@ -352,6 +442,12 @@ module cmd_decoder (
                                         eng_rows   <= (a3 > {3'b0, max_h}) ? max_h : a3[4:0];
                                         eng_val    <= {rx_byte, a4};
                                     end
+                                end
+
+                                // GFX_MODE mode=rx
+                                OP_GFX_MODE: begin
+                                    if (rx_byte < 8'd3)
+                                        gfx_mode <= rx_byte[1:0];
                                 end
 
                                 default: ;

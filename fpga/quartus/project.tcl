@@ -22,6 +22,10 @@ set rtl_files {
     ../rtl/cmd_decoder.v
     ../rtl/ps2_rx.v
     ../rtl/key_fifo.v
+    ../rtl/gfx_fifo.v
+    ../rtl/gfx_raster.v
+    ../rtl/gfx_ram.v
+    ../rtl/gfx_mixer.v
 }
 # Bellek icerikleri (font8x16.hex, bootscreen.hex) bu klasorde durur ve RTL'deki
 # $readmemh cagrilariyla okunur; "make gen" ile yeniden uretilir.

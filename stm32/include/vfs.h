@@ -47,6 +47,9 @@ typedef struct vfs_ops {
     int (*rename)(uint32_t old_dir, const char *old_name, uint32_t new_dir, const char *new_name);
     /* aygit: okunacak veri gelene kadar en fazla timeout_ms bekler; 1 hazir, 0 sure doldu (0 = yok: hep hazir) */
     int (*poll)(uint32_t ino, uint32_t timeout_ms);
+    /* aygit: acilirken / kapanirken haber verilir (0 = yok). open negatif donerse dosya acilmaz. */
+    int  (*open)(uint32_t ino, uint32_t task);
+    void (*close)(uint32_t ino, uint32_t task);
 } vfs_ops_t;
 
 void vfs_init(void);                    /* mount tablosunu bosaltir, "/" yi kurar, gorevleri sifirlar */

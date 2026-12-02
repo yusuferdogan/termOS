@@ -95,15 +95,28 @@ Tam çözünürlüklü framebuffer sığmaz (EP4CE10: 46 adet M9K ≈ 51 KB). Bu
 - **Ekran koruyucu (opsiyonel):** Klavyeye 60 sn dokunulmazsa `cube` otomatik
   başlar, ilk tuşta metin ekranı geri gelir.
 
-**FPGA bellek bütçesi (tahmin; Quartus raporuyla doğrulanacak):**
+- **Aşama 14 kararları** (ayrıntı: `docs/GFX.md`): modüller `gfx_ram` (bir tampon; iki
+  tane), `gfx_fifo`, `gfx_raster`, `gfx_mixer`. Komut FIFO'suna yazma **onaylıdır**: bir
+  komut ya tümüyle girer ya hiç girmez (NSS yarıda yükselirse ya da FIFO dolarsa komut
+  atılır). Üçgen köşeleri hangi sırayla verilirse verilsin çizilir; alanı 0 olan üçgen
+  çizilmez. Mod 2'de boşluk olmayan hücreler **arka plan renkleriyle birlikte** grafiğin
+  üstüne çizilir (imleç hücresi de). GFX_MODE FIFO'ya girmez, anında uygulanır. Piksel
+  değerinin alt 3 biti renktir (bit 2 R, bit 1 G, bit 0 B); 4. bit bu kartta gösterilmez
+  (Quartus belleğe de koymuyor). Küpte kamera uzaklığı 5, izdüşüm ölçeği 150 (küp her
+  açıda ekranın içinde kalır); ek tuş `w` (tel kafes aç/kapa); `sin`/`cos` kendi
+  polinomu. `/dev/gfx`: yazma = tam komutlar (0x10–0x14), okuma = çizim ve SWAP bitene
+  kadar bekle; tek açılış; kapanınca metin modu; açıkken **başka görevlerin** tty çıktısı
+  çizilmez (sahibi yazabilir: başlık satırı için gerekli). Ekran koruyucu yapılmadı.
+
+**FPGA bellek bütçesi (Quartus raporu, Aşama 14):**
 
 | Blok | M9K |
 |---|---|
-| text_ram (2400 × 16 bit) | 7 (Quartus raporu, Aşama 2) |
-| font_rom (4 KB) | 4 (Quartus raporu, Aşama 2) |
-| Grafik ön + arka tampon (2 × 9,6 KB) | ~17 |
-| Komut FIFO + tuş FIFO | ~2 |
-| **Toplam** | **~30 / 46** |
+| text_ram (2400 × 16 bit) | 7 |
+| font_rom (4 KB) | 4 |
+| Grafik ön + arka tampon (2 × 19200 × 3 bit) | 16 |
+| Komut FIFO + tuş FIFO | 2 |
+| **Toplam** | **29 / 46** (mantık elemanı 2282 / 10320, Fmax 76 MHz) |
 
 ### 2.2 STM32 tarafı (TermOS)
 
@@ -234,7 +247,7 @@ Katmanlar (alttan üste):
   O_RDWR, O_CREAT, O_TRUNC, O_APPEND.
 - Yol çözümleme: mutlak ve göreli yollar, `.` ve `..`, görev başına çalışma dizini.
   Ad en fazla 27 karakter, yol en fazla 128 karakter.
-- **devfs:** `gfx` (grafik komut paketleri, bkz. 2.1.1), `led_green|orange|red|blue` (yaz "on"/"off", oku durum),
+- **devfs:** `gfx` (grafik komut paketleri, bkz. 2.1.1 ve `docs/GFX.md`; Aşama 14'te `vfs_ops`'a isteğe bağlı `open`/`close` kancaları eklendi), `led_green|orange|red|blue` (yaz "on"/"off", oku durum),
   `accel` (oku "x y z"), `tty`, `null`.
 - **procfs** (salt okunur, okunduğunda metin üretir): `tasks`, `uptime`,
   `meminfo`, `fs` (blok kullanımı, son sync sırası). `ps` ve `df` komutları
@@ -329,7 +342,7 @@ CCM'ye DMA erişemez; bu projede DMA kullanılmadığı için sorun değil.
   giden çıktıya renk kodu yazılmaz. Satırda en fazla 8 sözcük, 127 karakter; çift tırnak
   var. Betikler en fazla 3 düzey iç içe, hatalı satır betiği durdurmaz. Ek komut:
   `ls -l`. Shell `/home`'da başlar; `cd` tek başına `/home`'a gider. Henüz yazılmayanlar
-  tabloda "henüz yazılmadı" der: `cube` (14), `accel`. (`top`, `panic`, `reboot` Aşama 13'te
+  tabloda "henüz yazılmadı" der: `accel`. (`cube` Aşama 14'te yazıldı; o da betikten ve yönlendirmeyle çalışmaz.) (`top`, `panic`, `reboot` Aşama 13'te
   yazıldı: `apps/top.c` saniyede bir `/proc/tasks` okuyup %CPU gösterir; üçü de `edit` gibi
   betikten ve yönlendirmeyle çalışmaz; `reboot` önce `sync` yapar, `panic` yapmaz.) `ktest` shell komutu **olmadı**: çekirdek içi çalıştığı için açılışta
   otomatik çalışmayı sürdürür. `apps/demo.c` silindi.
@@ -369,11 +382,23 @@ Her komut: `[opcode][argümanlar...]`. NSS bir komutun tamamı boyunca düşük 
 | 0x12 | LINE | x0, y0, x1, y1, color | Arka tampona çizgi |
 | 0x13 | TRI | x0, y0, x1, y1, x2, y2, color | Arka tampona dolu üçgen |
 | 0x14 | SWAP | – | Sonraki vsync'te tamponları değiştir |
-| 0x15 | GFX_STATUS | – | MISO: bit0 komut FIFO'su yarıdan fazla dolu, bit1 SWAP bekliyor, bit2 rasterizer meşgul |
+| 0x15 | GFX_STATUS | – | Cevap **bir sonraki baytta** (STATUS gibi): bit0 komut FIFO'su yarıdan fazla dolu, bit1 SWAP bekliyor, bit2 rasterizer meşgul (çiziyor ya da FIFO'da komut var). Boşta 0x00. Tuş tüketmez. |
 
 Grafik koordinatları 0–159 / 0–119 arasındadır. Dışarı taşan çizimler kırpılır
-(clipping), hata vermez. Grafik komutları (0x11–0x14) komut FIFO'suna girer;
-metin komutları anında işlenir.
+(clipping), hata vermez (koordinat baytı 255'e kadar olabilir). Grafik komutları
+(0x11–0x14) komut FIFO'suna girer; metin komutları ve GFX_MODE anında işlenir.
+
+Grafik komutlarının ayrıntıları (Aşama 14'te kesinleşti; `cmd_decoder_tb`, `gfx_raster_tb`,
+`gfx_top_tb` ile sınanır):
+
+- **FIFO:** Bir grafik komutu ancak son baytı gelince rasterizer'a görünür. NSS komutun
+  ortasında yükselirse ya da FIFO dolarsa komut **tümüyle atılır** (hata bildirilmez).
+  Master, GFX_STATUS bit0 = 0 iken en fazla 128 bayt gönderirse FIFO taşmaz.
+- **SWAP:** Rasterizer, SWAP'a gelince bir sonraki vsync'e kadar bekler; arkasındaki
+  komutlar o ana kadar işlenmez (yoksa görünen tampona çizilirdi).
+- **GFX_MODE:** mode > 2 yok sayılır. Renk argümanlarının yalnızca alt 4 biti kullanılır.
+- **TRI:** top-left doldurma kuralı; köşe sırası önemsiz; alanı 0 ise hiçbir şey çizilmez.
+  **LINE:** iki uç da çizilir.
 
 Metin komutlarının ayrıntıları (Aşama 3'te kesinleşti, `cmd_decoder_tb` ile sınanır):
 
@@ -445,9 +470,9 @@ fpga/quartus/   project.tcl (projeyi kurar; .qpf/.qsf üretilir, repoya girmez),
 stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
-stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell, editör, top)
+stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell, editör, top, cube ve /dev/gfx)
 tools/          yardımcı scriptler (termkey.py: PC'den tuş gönderme, tfsdump.c: karttan indirilen TermFS görüntüsünü PC'de inceleme, check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
-docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, VFS.md, TERMFS.md, SHELL.md, EDIT.md, PANIC.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
+docs/           mimari, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, VFS.md, TERMFS.md, SHELL.md, EDIT.md, PANIC.md, GFX.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
 .claude/        hook ayarı (prompt günlüğü otomasyonu)
 ```
 
@@ -542,4 +567,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **13 tamam, sıradaki 14** (Aşama 13: panik ekranı, `top`, `reboot`; `make test` PASS, test_top 124 kontrol; kartta ktest 16/16, `panic` sonrası `k_panic_text` ST-LINK ile okundu (neden, görev, PC doğru), `reboot` sonrası dosya duruyor 2026-12-02; kullanıcı monitörde doğruladı. Aşama 12: editör; `make test` PASS, test_edit 209 kontrol; kartta `termkey --send` ile yazılıp kaydedilen dosya reset sonrası flash'tan doğru geldi 2026-12-02; kullanıcı monitörde doğruladı. Aşama 11: shell; `make test` PASS, test_shell 372 kontrol; kartta ktest 15/15, komutlar/betikler/yönlendirme/geçmiş ST-LINK ile dosya sistemindeki etkilerinden doğrulandı 2026-12-02; kullanıcı monitörde doğruladı. Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; kartta ktest 15/15, kayıt ~1,2 s; reset sonrası dosyaların durduğunu kullanıcı monitörde doğruladı 2026-12-02. Kullanıcının ilk denemesinde bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor (PROMPT_LOG [017]). Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **14 yazıldı; FPGA'ya yükleme ve monitör onayı bekliyor** (Aşama 14: grafik modu, rasterizer, `cube`; `make sim` 11 testbench PASS (gfx_raster_tb 742 senaryo, gfx_top_tb uçtan uca), `make test` 8 takım PASS (test_cube 161 kontrol), Quartus 29/46 M9K; kartta yeni yazılım + ESKİ FPGA tasarımıyla ktest 16/17 (17. test "FPGA grafik katmanı" beklendiği gibi FAIL), `cube` açılıp kapandı 2026-12-02; USB-Blaster takılı olmadığı için yeni FPGA tasarımı karta YÜKLENEMEDİ, küp henüz hiçbir ekranda görülmedi. Aşama 13: panik ekranı, `top`, `reboot`; `make test` PASS, test_top 124 kontrol; kartta ktest 16/16, `panic` sonrası `k_panic_text` ST-LINK ile okundu (neden, görev, PC doğru), `reboot` sonrası dosya duruyor 2026-12-02; kullanıcı monitörde doğruladı. Aşama 12: editör; `make test` PASS, test_edit 209 kontrol; kartta `termkey --send` ile yazılıp kaydedilen dosya reset sonrası flash'tan doğru geldi 2026-12-02; kullanıcı monitörde doğruladı. Aşama 11: shell; `make test` PASS, test_shell 372 kontrol; kartta ktest 15/15, komutlar/betikler/yönlendirme/geçmiş ST-LINK ile dosya sistemindeki etkilerinden doğrulandı 2026-12-02; kullanıcı monitörde doğruladı. Aşama 10: flash snapshot; `make test` PASS, test_snapshot 2722 kontrol; kartta ktest 15/15, kayıt ~1,2 s; reset sonrası dosyaların durduğunu kullanıcı monitörde doğruladı 2026-12-02. Kullanıcının ilk denemesinde bir dosya kayboldu, yeniden üretilemedi, nedeni bilinmiyor (PROMPT_LOG [017]). Aşama 9: kartta ktest 14/14 PASS, komutlar monitörde kullanıcı tarafından doğrulandı 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

@@ -24,6 +24,10 @@
 //      (len = 0 olan WRITE'in ve WRITE verisinin hemen ardindan gelen komut dahil)
 //  12. Mesgulken gelen FILL_RECT yok sayilir (yalnizca 6 MHz'de sinanabilir)
 //  13. 300 rastgele komut (gecersiz ve sinir disi argumanlar dahil)
+//  14. Grafik komutlari (gfx_fifo ile birlikte): GFX_MODE; GFX_CLEAR / LINE /
+//      TRI / SWAP baytlarinin FIFO'ya aynen girmesi; yarim komutun FIFO'ya hic
+//      girmemesi; GFX_STATUS cevabi (ve tus tuketmemesi); dolu FIFO'da komutun
+//      tumden atilmasi; metin ekraninin bunlardan etkilenmemesi
 
 `timescale 1ns / 1ps
 
@@ -60,6 +64,12 @@ module cmd_decoder_tb;
     wire [4:0]  cursor_y;
     wire [1:0]  cursor_mode;
     wire        busy;
+    wire [1:0]  gfx_mode;
+    wire        gfx_wr, gfx_commit, gfx_abort, gfx_full, gfx_half, g_empty;
+    wire [7:0]  gfx_wdata, g_rdata;
+    reg         g_rd = 1'b0, g_swap = 1'b0, g_busy = 1'b0;
+    reg  [7:0]  gq [0:511];         // FIFO'dan okunan baytlar
+    integer     gn;
 
     cmd_decoder dut (
         .clk_50m (clk), .rst_n (rst_n),
@@ -69,7 +79,19 @@ module cmd_decoder_tb;
         .ram_we (ram_we), .ram_waddr (ram_waddr), .ram_wdata (ram_wdata),
         .scroll_offset (scroll_offset),
         .cursor_x (cursor_x), .cursor_y (cursor_y), .cursor_mode (cursor_mode),
-        .busy (busy)
+        .busy (busy),
+        .gfx_mode (gfx_mode),
+        .gfx_wr (gfx_wr), .gfx_wdata (gfx_wdata), .gfx_commit (gfx_commit), .gfx_abort (gfx_abort),
+        .gfx_full (gfx_full), .gfx_half (gfx_half),
+        .gfx_swap_pending (g_swap), .gfx_busy (g_busy)
+    );
+
+    // Komut FIFO'su gercek modul; okuyan taraf (rasterizer) burada testbench'tir
+    gfx_fifo u_gfx_fifo (
+        .clk_50m (clk), .rst_n (rst_n),
+        .wr (gfx_wr), .wr_data (gfx_wdata), .wr_commit (gfx_commit), .wr_abort (gfx_abort),
+        .wr_full (gfx_full), .half_full (gfx_half),
+        .rd (g_rd), .rd_data (g_rdata), .empty (g_empty)
     );
 
     wire [15:0] ram_rdata;
@@ -243,6 +265,30 @@ module cmd_decoder_tb;
                 guard = guard + 1;
             end
             if (guard >= 2000) fail("mesgul biti inmedi", 1, 0);
+        end
+    endtask
+
+    // --- komut FIFO'sunu bosalt: gq[0..gn-1]
+    task g_drain;
+        begin
+            gn = 0;
+            @(negedge clk);
+            while (!g_empty && gn < 512) begin
+                g_rd = 1'b1;
+                @(negedge clk);
+                g_rd = 1'b0;
+                gq[gn] = g_rdata;
+                gn = gn + 1;
+            end
+        end
+    endtask
+
+    task g_expect;
+        input integer idx;
+        input [7:0]   want;
+        begin
+            checks = checks + 1;
+            if (idx >= gn || gq[idx] !== want) fail("komut FIFO'su bayti", (idx < gn) ? gq[idx] : -1, want);
         end
     endtask
 
@@ -477,8 +523,8 @@ module cmd_decoder_tb;
             spi_begin; spi_xfer(8'hEE); spi_xfer(8'h01); spi_xfer(8'd30); spi_xfer(8'd10);
             spi_xfer(8'h58); spi_xfer(8'h07); spi_end;
             compare("bilinmeyen opcode");
-            spi_begin; spi_xfer(8'h10); spi_xfer(8'h03); spi_xfer(8'h55); spi_end;     // grafik komutu: henuz yok
-            compare("henuz olmayan opcode 0x10");
+            spi_begin; spi_xfer(8'h16); spi_xfer(8'h03); spi_xfer(8'h55); spi_end;     // 0x15'ten sonrasi tanimsiz
+            compare("tanimsiz opcode 0x16");
             s_putc(21, 20, 8'h4B, 8'h0A);
             compare("bilinmeyenden sonra PUTC_AT");
 
@@ -522,6 +568,116 @@ module cmd_decoder_tb;
                 wait_idle_spi;
                 compare("mesgulken FILL_RECT");
             end
+
+            // 14. Grafik komutlari
+            // GFX_MODE
+            checks = checks + 1; if (gfx_mode !== 2'd0) fail("baslangicta gfx_mode", gfx_mode, 0);
+            spi_begin; spi_xfer(8'h10); spi_xfer(8'd1); spi_end;
+            checks = checks + 1; if (gfx_mode !== 2'd1) fail("GFX_MODE 1", gfx_mode, 1);
+            spi_begin; spi_xfer(8'h10); spi_xfer(8'd2); spi_end;
+            checks = checks + 1; if (gfx_mode !== 2'd2) fail("GFX_MODE 2", gfx_mode, 2);
+            spi_begin; spi_xfer(8'h10); spi_xfer(8'd3); spi_end;            // gecersiz: yok sayilir
+            checks = checks + 1; if (gfx_mode !== 2'd2) fail("GFX_MODE 3 yok sayilmali", gfx_mode, 2);
+            spi_begin; spi_xfer(8'h10); spi_xfer(8'hFF); spi_end;
+            checks = checks + 1; if (gfx_mode !== 2'd2) fail("GFX_MODE 255 yok sayilmali", gfx_mode, 2);
+            spi_begin; spi_xfer(8'h10); spi_xfer(8'd0); spi_end;
+            checks = checks + 1; if (gfx_mode !== 2'd0) fail("GFX_MODE 0", gfx_mode, 0);
+
+            // Dort komut, ayri cercevelerde: baytlar FIFO'ya aynen girer
+            spi_begin; spi_xfer(8'h11); spi_xfer(8'h05); spi_end;
+            spi_begin; spi_xfer(8'h12); spi_xfer(8'd1); spi_xfer(8'd2); spi_xfer(8'd3); spi_xfer(8'd4); spi_xfer(8'h06); spi_end;
+            spi_begin; spi_xfer(8'h13); spi_xfer(8'd10); spi_xfer(8'd20); spi_xfer(8'd30); spi_xfer(8'd40);
+            spi_xfer(8'd50); spi_xfer(8'd60); spi_xfer(8'h07); spi_end;
+            spi_begin; spi_xfer(8'h14); spi_end;
+            g_drain;
+            checks = checks + 1; if (gn != 17) fail("FIFO'daki bayt sayisi", gn, 17);
+            g_expect(0, 8'h11); g_expect(1, 8'h05);
+            g_expect(2, 8'h12); g_expect(3, 8'd1); g_expect(6, 8'd4); g_expect(7, 8'h06);
+            g_expect(8, 8'h13); g_expect(9, 8'd10); g_expect(14, 8'd60); g_expect(15, 8'h07);
+            g_expect(16, 8'h14);
+
+            // Tek cercevede: SWAP, LINE, metin komutu, GFX_CLEAR (araya giren metin komutu FIFO'ya girmez)
+            spi_begin;
+            spi_xfer(8'h14);
+            spi_xfer(8'h12); spi_xfer(8'd9); spi_xfer(8'd8); spi_xfer(8'd7); spi_xfer(8'd6); spi_xfer(8'h03);
+            spi_xfer(8'h01); spi_xfer(8'd30); spi_xfer(8'd3); spi_xfer(8'h47); spi_xfer(8'h0E);
+            spi_xfer(8'h11); spi_xfer(8'h09);
+            spi_end;
+            m_putc(30, 3, 8'h47, 8'h0E);
+            g_drain;
+            checks = checks + 1; if (gn != 9) fail("tek cercevede FIFO bayt sayisi", gn, 9);
+            g_expect(0, 8'h14); g_expect(1, 8'h12); g_expect(5, 8'd6); g_expect(6, 8'h03);
+            g_expect(7, 8'h11); g_expect(8, 8'h09);
+            compare("grafik komutlari arasinda PUTC_AT");
+
+            // Yarim TRI: NSS yukselince FIFO'ya hic girmez; sonraki komut saglam
+            spi_begin; spi_xfer(8'h13); spi_xfer(8'd1); spi_xfer(8'd2); spi_xfer(8'd3);
+            checks = checks + 1; if (!g_empty) fail("onaysiz baytlar gorundu", g_empty, 1);
+            spi_end;
+            spi_begin; spi_xfer(8'h11); spi_xfer(8'h0A); spi_end;
+            g_drain;
+            checks = checks + 1; if (gn != 2) fail("yarim komuttan sonra FIFO", gn, 2);
+            g_expect(0, 8'h11); g_expect(1, 8'h0A);
+
+            // GFX_STATUS: cevap bir sonraki baytta; tus tuketmez
+            key_byte = 8'hA7; key_valid = 1'b1; pops = 0;
+            g_busy = 1'b1; g_swap = 1'b0;
+            spi_begin; spi_xfer(8'h15);
+            checks = checks + 1; if (q !== 8'hA7) fail("GFX_STATUS baytinda MISO (tus)", q, 8'hA7);
+            spi_xfer(8'h00);                // NOP ama gonderilen bayt tus degil: tus tuketilmez
+            checks = checks + 1; if (q !== 8'h04) fail("GFX_STATUS: mesgul", q, 8'h04);
+            spi_xfer(8'h07);
+            checks = checks + 1; if (q !== 8'hA7) fail("GFX_STATUS'tan sonraki bayt (tus)", q, 8'hA7);
+            spi_end;
+            checks = checks + 1; if (pops != 0) fail("GFX_STATUS dizisinde tuketilen tus", pops, 0);
+            g_busy = 1'b0; g_swap = 1'b1;
+            spi_begin; spi_xfer(8'h15); spi_xfer(8'h15); spi_end;
+            checks = checks + 1; if (q !== 8'h02) fail("GFX_STATUS: SWAP bekliyor", q, 8'h02);
+            g_swap = 1'b0;
+            key_valid = 1'b0; key_byte = 8'h00;
+            spi_begin; spi_xfer(8'h15); spi_xfer(8'h00); spi_end;
+            checks = checks + 1; if (q !== 8'h00) fail("GFX_STATUS: bosta", q, 8'h00);
+            key_valid = 1'b0; key_byte = 8'h00;
+
+            // Doluluk: 17 TRI = 136 bayt -> yaridan fazla; 32 TRI = 256 bayt -> dolu
+            for (i = 0; i < 16; i = i + 1) begin
+                spi_begin; spi_xfer(8'h13);
+                for (j = 0; j < 6; j = j + 1) spi_xfer(i);
+                spi_xfer(8'h01); spi_end;
+            end
+            spi_begin; spi_xfer(8'h15); spi_xfer(8'h00); spi_end;
+            checks = checks + 1; if (q !== 8'h00) fail("128 baytta yari dolu biti", q, 8'h00);
+            for (i = 16; i < 32; i = i + 1) begin
+                spi_begin; spi_xfer(8'h13);
+                for (j = 0; j < 6; j = j + 1) spi_xfer(i);
+                spi_xfer(8'h01); spi_end;
+            end
+            spi_begin; spi_xfer(8'h15); spi_xfer(8'h00); spi_end;
+            checks = checks + 1; if (q !== 8'h01) fail("dolu FIFO'da yari dolu biti", q, 8'h01);
+            checks = checks + 1; if (!gfx_full) fail("FIFO dolu olmaliydi", gfx_full, 1);
+            // dolu FIFO'ya gelen komutlar tumden atilir; cozucu hizasini kaybetmez
+            spi_begin; spi_xfer(8'h12); spi_xfer(8'd1); spi_xfer(8'd1); spi_xfer(8'd2); spi_xfer(8'd2); spi_xfer(8'h0F);
+            spi_xfer(8'h14);
+            spi_xfer(8'h01); spi_xfer(8'd31); spi_xfer(8'd3); spi_xfer(8'h48); spi_xfer(8'h0E);
+            spi_end;
+            m_putc(31, 3, 8'h48, 8'h0E);
+            g_drain;
+            checks = checks + 1; if (gn != 256) fail("dolu FIFO'dan okunan", gn, 256);
+            g_expect(0, 8'h13); g_expect(1, 8'd0); g_expect(248, 8'h13); g_expect(249, 8'd31); g_expect(255, 8'h01);
+            // 255 bayt doluyken gelen 2 baytlik komut: ikinci bayt sigmaz, komut atilir
+            for (i = 0; i < 255; i = i + 1) begin
+                spi_begin; spi_xfer(8'h14); spi_end;
+            end
+            spi_begin; spi_xfer(8'h11); spi_xfer(8'h0C); spi_end;
+            spi_begin; spi_xfer(8'h14); spi_end;                // 1 bayt: sigar
+            g_drain;
+            checks = checks + 1; if (gn != 256) fail("sinirda atilan komut", gn, 256);
+            g_expect(254, 8'h14); g_expect(255, 8'h14);
+            spi_begin; spi_xfer(8'h11); spi_xfer(8'h0D); spi_end;
+            g_drain;
+            checks = checks + 1; if (gn != 2) fail("bosalan FIFO'ya komut", gn, 2);
+            g_expect(1, 8'h0D);
+            compare("grafik komutlarindan sonra metin ekrani");
 
             // 13. Rastgele komutlar
             for (i = 0; i < 300; i = i + 1) begin

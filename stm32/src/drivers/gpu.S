@@ -348,6 +348,7 @@ gpu_read_key_impl:
         .section .bss.gpu_data, "aw", %nobits
         .balign 4
         .global gpu_error_count
+        .global gpu_mutex               /* drivers/gfx.S de ayni kilidi kullanir */
 gpu_mutex:       .space 4       /* os_mutex_t */
 gpu_error_count: .space 4       /* gpu_wait_ready kac kez zaman asimina ugradi */
 

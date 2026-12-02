@@ -95,3 +95,13 @@ karakter, `-E_FAULT` geçersiz işaretçi, `-E_INVAL` geçersiz argüman,
 - VFS kilit kullanmaz: bir görevin tablosuna yalnızca o görev dokunur. Aynı
   aygıta iki görevin aynı anda yazması aygıtın kendi kilidine kalır (tty'de var).
 - Komutlar (`ls`, `cat`, `echo >`, `cd`, `pwd`, ...) shell'dedir (`docs/SHELL.md`).
+
+## Aşama 14 eki: aygıt açılış / kapanış kancaları ve `/dev/gfx`
+
+`vfs_ops_t`'ye isteğe bağlı iki alan eklendi: `open(ino, task)` ve `close(ino, task)`.
+`vfs_open`, fd'yi ayırmadan hemen önce `open`'ı çağırır; negatif dönerse dosya açılmaz
+(fd tüketilmez). `vfs_close` ve `vfs_task_reset`, fd'yi bırakmadan önce `close`'u çağırır.
+Şimdilik yalnızca devfs kullanıyor: `/dev/gfx` aynı anda tek kez açılabilir (`-E_BUSY`)
+ve kapanınca ekran metin moduna döner. Aygıtın yazma / okuma kuralları: `docs/GFX.md`
+bölüm 3.
+

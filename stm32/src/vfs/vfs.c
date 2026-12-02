@@ -361,6 +361,9 @@ void vfs_task_reset(uint32_t task, const char *console_path)
     }
     t = &tasks[task];
     for (uint32_t i = 0; i < FS_FD_MAX; i++) {
+        if (t->fd[i].ops != 0 && t->fd[i].ops->close != 0) {
+            t->fd[i].ops->close(t->fd[i].ino, task);    /* acik kalan aygiti birak */
+        }
         t->fd[i].ops = 0;
     }
     t->cwd[0] = '/';
@@ -439,6 +442,12 @@ int vfs_open(uint32_t task, const char *path, uint32_t flags)
                 return r;
             }
         }
+        if (ops->open != 0) {
+            r = ops->open(ino, task);
+            if (r < 0) {
+                return r;       /* aygit acilmayi reddetti (or. /dev/gfx zaten acik) */
+            }
+        }
         f->ops = ops;
         f->ino = ino;
         f->offset = 0;
@@ -455,6 +464,9 @@ int vfs_close(uint32_t task, int fd)
 
     if (f == 0) {
         return -E_BADF;
+    }
+    if (f->ops->close != 0) {
+        f->ops->close(f->ino, task);
     }
     f->ops = 0;
     return 0;

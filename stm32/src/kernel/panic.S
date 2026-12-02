@@ -354,6 +354,8 @@ panic_show:
         ldr     r1, [r0, #SPI_DR]       /* okunmamis bayti ve tasma bayragini temizle */
         ldr     r1, [r0, #SPI_SR]       /* (RM0090 28.4.8: OVR, DR sonra SR okunarak silinir) */
 
+        movs    r0, #GFX_MODE_TEXT      /* grafik modunda (cube) olabiliriz: metne don */
+        bl      gfx_mode_impl
         movs    r0, #PANIC_ATTR
         bl      gpu_clear_impl
         movs    r0, #0

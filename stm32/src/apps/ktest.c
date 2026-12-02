@@ -846,6 +846,51 @@ static int test_poll_cpu(void)
     return 1;
 }
 
+/* 17: /dev/gfx ve FPGA'nin grafik katmani. SWAP gonderilince FPGA "SWAP bekliyor"
+ * demeli ve en gec bir kare (16,7 ms) sonra gerceklestirmeli. Bu, FPGA'da Asama 14
+ * tasariminin yuklu oldugunu ve komut FIFO'su + rasterizer + vsync yolunun
+ * calistigini gosterir (eski tasarim bu komutlari tanimaz: durum hep 0 gelir).
+ * Ekran metin modunda kalir; cizilen tek sey gorunmeyen tampona siyah GFX_CLEAR.
+ * Aygit acik kalmasin diye denetimler dosya kapandiktan SONRA yapilir. */
+static int test_gfx(void)
+{
+    static const uint8_t frame[] = { GPU_OP_GFX_CLEAR, COL_BLACK, GPU_OP_SWAP };
+    static const uint8_t bad[] = { GPU_OP_CLEAR, 0x07 };
+    uint8_t  st = 0xFF;
+    uint32_t t0;
+    uint32_t worst = 0;
+    int r_busy, r_bad, r_idle, r_close;
+    int r_write = 0, r_read = 0;
+    int seen = 0;
+    int fd = sys_open("/dev/gfx", O_RDWR);
+
+    CHECK(fd >= 0);
+    r_busy = sys_open("/dev/gfx", O_RDWR);
+    r_bad = sys_write(fd, bad, sizeof bad);
+    r_idle = sys_read(fd, &st, 1);
+    for (uint32_t i = 0; i < 3 && !seen; i++) {         /* SWAP tam vsync'e denk gelirse yeniden dene */
+        r_write = sys_write(fd, frame, sizeof frame);
+        if ((gfx_status() & GFX_ST_SWAP) != 0) {
+            seen = 1;
+        }
+        t0 = os_uptime_ms();
+        r_read = sys_read(fd, &st, 1);
+        if (os_uptime_ms() - t0 > worst) {
+            worst = os_uptime_ms() - t0;
+        }
+    }
+    r_close = sys_close(fd);
+    CHECK(r_busy == -E_BUSY);
+    CHECK(r_bad == -E_INVAL);
+    CHECK(r_idle == 1);
+    CHECK(r_write == (int)sizeof frame);
+    CHECK(seen);                                /* FPGA "SWAP bekliyor" dedi */
+    CHECK(r_read == 1 && st == 0);              /* ... ve gerceklestirdi */
+    CHECK(worst <= 20);                         /* en gec bir kare sonra */
+    CHECK(r_close == 0);
+    return 1;
+}
+
 static const struct {
     const char *name;
     int       (*fn)(void);
@@ -866,6 +911,7 @@ static const struct {
     { "TermFS",             test_termfs },
     { "flash korumalari",   test_flash },
     { "sureli bekleme, CPU", test_poll_cpu },
+    { "grafik (/dev/gfx)",  test_gfx },
 };
 
 /* Adi yazar ve KT_NAME_WIDTH sutuna kadar noktayla doldurur. */

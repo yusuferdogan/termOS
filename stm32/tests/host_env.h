@@ -20,6 +20,7 @@
 #include "console.h"
 #include "drivers.h"
 #include "fs_dev.h"
+#include "gfxdev.h"
 #include "lineedit.h"
 #include "shell.h"
 #include "syscall.h"
@@ -141,7 +142,85 @@ int tty_write(const char *buf, uint32_t n)
     return (int)n;
 }
 
-static uint32_t host_ms;                /* sahte saat: yalnizca sys_poll zaman asimlari ilerletir */
+static uint32_t host_ms;                /* sahte saat: sys_poll zaman asimlari ve os_sleep ilerletir */
+
+/* ---- sahte grafik surucusu (drivers/gfx.S yerine) ----
+ * gfx_send'e gelen her bayt gfx_log'a eklenir; her cagri bir "cerceve"dir.
+ * Durum: SWAP iceren bir cerceveden sonra gfx_swap_polls sorgu boyunca
+ * GFX_ST_SWAP doner (vsync bekleniyor); gfx_half_polls sorgu boyunca GFX_ST_HALF
+ * (FIFO dolu); gfx_stuck != 0 ise hep mesgul (FPGA cevap vermiyor). */
+static uint8_t  gfx_log[1 << 16];
+static uint32_t gfx_len;
+static uint32_t gfx_frames;             /* gfx_send cagri sayisi */
+static uint32_t gfx_max_frame;          /* en uzun cerceve (bayt) */
+static uint32_t gfx_swap_wait = 16;     /* her SWAP'tan sonra kac sorgu bekletilir */
+static uint32_t gfx_swap_polls;
+static uint32_t gfx_half_polls;
+static uint32_t gfx_sent_while_half;    /* FIFO doluyken gonderilen cerceve (olmamali) */
+static int      gfx_stuck;
+static uint32_t gfx_polls;
+
+uint8_t gfx_status(void)
+{
+    uint8_t st = 0;
+
+    gfx_polls++;
+    if (gfx_stuck) {
+        return GFX_ST_BUSY | GFX_ST_SWAP | GFX_ST_HALF;
+    }
+    if (gfx_half_polls > 0) {
+        gfx_half_polls--;
+        st |= GFX_ST_HALF;
+    }
+    if (gfx_swap_polls > 0) {
+        gfx_swap_polls--;
+        st |= GFX_ST_SWAP | GFX_ST_BUSY;
+    }
+    return st;
+}
+
+void gfx_send(const uint8_t *buf, uint32_t len)
+{
+    uint32_t pos = 0;
+
+    gfx_frames++;
+    if (len > gfx_max_frame) {
+        gfx_max_frame = len;
+    }
+    if (gfx_half_polls > 0) {
+        gfx_sent_while_half++;
+    }
+    if (gfx_len + len <= sizeof gfx_log) {
+        memcpy(gfx_log + gfx_len, buf, len);
+        gfx_len += len;
+    }
+    while (pos < len) {                 /* cercevede SWAP var mi (komut komut yuru) */
+        int l = gfx_packet_len(buf + pos, len - pos);
+
+        if (l < 0) {
+            break;
+        }
+        if (buf[pos] == GPU_OP_SWAP) {
+            gfx_swap_polls = gfx_swap_wait;
+        }
+        pos += (uint32_t)l;
+    }
+}
+
+void os_sleep(uint32_t ms)      { host_ms += ms; }
+
+static void gfx_reset(void)
+{
+    gfx_len = 0;
+    gfx_frames = 0;
+    gfx_max_frame = 0;
+    gfx_swap_wait = 16;
+    gfx_swap_polls = 0;
+    gfx_half_polls = 0;
+    gfx_sent_while_half = 0;
+    gfx_stuck = 0;
+    gfx_polls = 0;
+}
 static int      n_reboot;
 static int      n_panic;
 static void   (*on_wait)(void);         /* her zaman asiminda cagrilir (test /proc icerigini degistirir) */
@@ -259,6 +338,7 @@ static void boot(void)
     host_ms = 0;
     on_wait = 0;
     proc_text[0] = "GOREVLER\n";
+    gfx_reset();
     cap_reset();
 }
 

@@ -31,6 +31,11 @@
 // imlec). cursor_mode: 0 gizli, 1 sabit, 2 yanip sonen. Yanip sonme, her
 // BLINK_FRAMES karede bir (vsync darbesinin basinda) durum degistirir:
 // 16 kare -> 60 / 32 = ~1,9 Hz.
+//
+// opaque (Asama 14): bu piksel bosluk OLMAYAN bir hucreye (ya da imlec
+// hucresine) aitse 1. Grafik + metin modunda (mod 2) yalnizca bu pikseller
+// grafigin ustune cizilir; bosluk hucreleri "saydam"dir. r/g/b ile ayni anda
+// (3 cevrim gecikmeyle) cikar.
 
 module text_renderer #(
     parameter COLOR_BITS   = 1,
@@ -61,7 +66,8 @@ module text_renderer #(
     output reg                   visible,
     output reg  [COLOR_BITS-1:0] r,
     output reg  [COLOR_BITS-1:0] g,
-    output reg  [COLOR_BITS-1:0] b
+    output reg  [COLOR_BITS-1:0] b,
+    output reg                   opaque
 );
 
     localparam LATENCY = 3;
@@ -116,6 +122,7 @@ module text_renderer #(
     reg [7:0] attr_d2;
     reg       hs_d2, vs_d2, vis_d2;
     reg       cur_d2;
+    reg       solid_d2;     // hucredeki karakter bosluk degil
 
     // bit 7 en soldaki piksel; imlec hucresinde yazi ve arka plan yer degistirir
     wire       pixel_on = font_data[3'd7 - px_d2];
@@ -127,6 +134,7 @@ module text_renderer #(
             hs_d1 <= 1'b1;  vs_d1 <= 1'b1;  vis_d1 <= 1'b0;  cur_d1 <= 1'b0;
             px_d2 <= 3'd0;  attr_d2 <= 8'd0;
             hs_d2 <= 1'b1;  vs_d2 <= 1'b1;  vis_d2 <= 1'b0;  cur_d2 <= 1'b0;
+            solid_d2 <= 1'b0;  opaque <= 1'b0;
             hsync <= 1'b1;  vsync <= 1'b1;  visible <= 1'b0;
             r <= {COLOR_BITS{1'b0}};
             g <= {COLOR_BITS{1'b0}};
@@ -146,6 +154,7 @@ module text_renderer #(
             vs_d2   <= vs_d1;
             vis_d2  <= vis_d1;
             cur_d2  <= cur_d1;
+            solid_d2 <= (ch != 8'h20);
             // cevrim 2 -> 3
             hsync   <= hs_d2;
             vsync   <= vs_d2;
@@ -153,6 +162,7 @@ module text_renderer #(
             r       <= {COLOR_BITS{vis_d2 & color[2]}};
             g       <= {COLOR_BITS{vis_d2 & color[1]}};
             b       <= {COLOR_BITS{vis_d2 & color[0]}};
+            opaque  <= vis_d2 & (solid_d2 | cur_d2);
         end
     end
 

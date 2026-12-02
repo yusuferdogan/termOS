@@ -7,14 +7,19 @@
  *                yaz "on" / "off" (ya da "1" / "0"): LED'i yakar / sondurur
  *                oku: "on\n" ya da "off\n"
  *
+ *   /dev/gfx     grafik komut paketleri (ayrinti: include/gfxdev.h)
+ *                yaz: GFX_MODE / GFX_CLEAR / LINE / TRI / SWAP baytlari
+ *                oku: cizim ve SWAP bitene kadar bekler, 1 durum bayti verir
+ *
  * ino = tablodaki sira + 1; 0 klasorun kendisidir.
- * Ileride eklenecekler: gfx (Asama 14), accel (surucusu yazilinca).
+ * Ileride eklenecek: accel (surucusu yazilinca).
  */
 #include "fs_dev.h"
 #include "drivers.h"
+#include "gfxdev.h"
 #include "tty.h"
 
-enum { DEV_TTY, DEV_NULL, DEV_LED };
+enum { DEV_TTY, DEV_NULL, DEV_LED, DEV_GFX };
 
 static const struct {
     const char *name;
@@ -27,6 +32,7 @@ static const struct {
     { "led_orange", DEV_LED,  LED_ORANGE },
     { "led_red",    DEV_LED,  LED_RED },
     { "led_blue",   DEV_LED,  LED_BLUE },
+    { "gfx",        DEV_GFX,  0 },
 };
 #define NODE_COUNT (sizeof nodes / sizeof nodes[0])
 
@@ -73,6 +79,8 @@ static int dev_read(uint32_t ino, uint32_t off, void *buf, uint32_t n)
     switch (nodes[ino - 1].kind) {
     case DEV_TTY:
         return tty_read(buf, n);        /* veri gelene kadar bekler */
+    case DEV_GFX:
+        return gfxdev_read(buf, n);     /* cizim + SWAP bitene kadar bekler */
     case DEV_LED:
         return led_get(nodes[ino - 1].arg) ? fs_read_slice("on\n", 3, off, buf, n)
                                            : fs_read_slice("off\n", 4, off, buf, n);
@@ -110,6 +118,8 @@ static int dev_write(uint32_t ino, uint32_t off, const void *buf, uint32_t n)
     switch (nodes[ino - 1].kind) {
     case DEV_TTY:
         return tty_write(buf, n);
+    case DEV_GFX:
+        return gfxdev_write(buf, n);
     case DEV_LED:
         v = parse_on_off(buf, n);
         if (v < 0) {
@@ -161,7 +171,23 @@ static int dev_poll(uint32_t ino, uint32_t timeout_ms)
     return 1;
 }
 
+static int dev_open(uint32_t ino, uint32_t task)
+{
+    if (ino != DEVFS_ROOT && ino <= NODE_COUNT && nodes[ino - 1].kind == DEV_GFX) {
+        return gfxdev_open(task);
+    }
+    return 0;
+}
+
+static void dev_close(uint32_t ino, uint32_t task)
+{
+    if (ino != DEVFS_ROOT && ino <= NODE_COUNT && nodes[ino - 1].kind == DEV_GFX) {
+        gfxdev_close(task);
+    }
+}
+
 const vfs_ops_t devfs_ops = {
     .lookup = dev_lookup, .read = dev_read, .write = dev_write,
     .readdir = dev_readdir, .stat = dev_stat, .poll = dev_poll,
+    .open = dev_open, .close = dev_close,
 };

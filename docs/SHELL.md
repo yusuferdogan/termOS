@@ -64,10 +64,11 @@ klavyeden yazılmış gibi çalıştırır. Açılışta `/etc/rc` kendiliğinde
 | `led [renk on\|off]` | kart LED'leri (`yesil`, `turuncu`, `kirmizi`, `mavi`); boşsa durumları |
 | `color [renk]` | yazı rengi; boşsa renk listesi |
 | `clear` | ekranı temizler |
+| `cube [-w]` | dönen 3B küp (`-w`: tel kafes). Oklar dönme hızı, `w` tel kafes aç/kapa, `q` çıkış. Ayrıntı: `docs/GFX.md` |
 
-Henüz yazılmamış olanlar tabloda durur ve "henüz yazılmadı" der: `cube` (Aşama 14), `accel`.
+Henüz yazılmamış olanlar tabloda durur ve "henüz yazılmadı" der: `accel`.
 
-`edit`, `top`, `reboot` ve `panic` yalnızca klavyeden çalışır: betik içinden ya da
+`edit`, `top`, `cube`, `reboot` ve `panic` yalnızca klavyeden çalışır: betik içinden ya da
 yönlendirmeyle çalışmazlar (`/etc/rc` içindeki bir `reboot` kartı sonsuz döngüye sokardı).
 
 Yeni komut eklemek: bir `cmd_*` fonksiyonu yaz, `commands[]` tablosuna bir

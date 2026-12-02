@@ -269,6 +269,7 @@ Sonuçlar ekrana yazılır ve `ktest_result[]` dizisinde durur.
 | TermFS | kartta, gerçek görüntü üzerinde: açılış dosyaları, klasör + blok sınırını aşan dosya, ekleme, taşıma, açık dosyanın ve mount noktasının silinememesi, işaretçi denetimi; sonunda disk başladığı duruma dönüyor ve `termfs_check()` temiz |
 | flash korumaları | `flash_erase_sector` ve `flash_write` izin verilmeyen sektör, adres, hizasız ve taşan istekleri reddediyor, kod yerinde duruyor; çevrim sayacı ilerliyor. Flash'a **yazmaz** (her açılışta sektörü yıpratmamak için) |
 | süreli bekleme, CPU | `sys_poll`: geçersiz fd, tty dışı aygıt beklemiyor, tuş yokken 30 ms sonra 0 dönüyor; `k_task_ticks`: uyurken zaman idle'a, meşgul beklerken çağıran göreve yazılıyor. Panik ekranı ve `reboot` burada **sınanmaz** (ikisi de sistemi durdurur) |
+| grafik (/dev/gfx) | `/dev/gfx` ikinci kez açılamıyor, metin komutu içeren paket reddediliyor; SWAP gönderilince FPGA "SWAP bekliyor" diyor ve en geç 20 ms içinde gerçekleştiriyor. FPGA'da Aşama 14 öncesi tasarım yüklüyse **FAIL** verir (o tasarım bu komutları tanımaz). Ekran metin modunda kalır |
 
 Testlerin gerçekten hata yakaladığı, çekirdeğe kasıtlı hata konarak denendi
 (ayrıntı: `docs/PROMPT_LOG.md` [011]).

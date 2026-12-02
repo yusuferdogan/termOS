@@ -19,6 +19,7 @@
 #include "tty.h"
 #include "console.h"
 #include "drivers.h"
+#include "gfxdev.h"
 #include "kernel.h"
 #include "ldisc.h"
 
@@ -70,8 +71,16 @@ void tty_init(void)
     ldisc_init(&ld, echo_cb, 0);
 }
 
+/* /dev/gfx acikken ekran onu acan gorevindir: baska gorevlerin yazdiklari
+ * cizilmez (atilir). Sahibi yazabilir; grafik + metin modundaki baslik satiri
+ * boyle yazilir. */
 int tty_write(const char *buf, uint32_t n)
 {
+    int owner = gfxdev_owner();
+
+    if (owner >= 0 && (uint32_t)owner != os_current_id()) {
+        return (int)n;
+    }
     (void)os_mutex_lock(&out_lock);
     console_write(&con, buf, n);
     tty_stat_out += n;

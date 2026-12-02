@@ -39,6 +39,12 @@
 #define GPU_OP_CURSOR       0x05
 #define GPU_OP_FILL_RECT    0x06
 #define GPU_OP_STATUS       0x07
+#define GPU_OP_GFX_MODE     0x10    /* mode */
+#define GPU_OP_GFX_CLEAR    0x11    /* color */
+#define GPU_OP_LINE         0x12    /* x0 y0 x1 y1 color */
+#define GPU_OP_TRI          0x13    /* x0 y0 x1 y1 x2 y2 color */
+#define GPU_OP_SWAP         0x14
+#define GPU_OP_GFX_STATUS   0x15    /* cevap bir sonraki baytta: GFX_ST_* */
 
 #define GPU_STATUS_IDLE     0x54    /* bosta: mesgul biti 0 + kimlik 0x54 */
 #define GPU_STATUS_BUSY     0x80    /* bit 7: doldurma suruyor */
@@ -47,6 +53,16 @@
 
 #define GPU_COLS            80
 #define GPU_ROWS            30
+
+/* ---- Grafik katmani (Asama 14) ---- */
+#define GFX_W               160
+#define GFX_H               120
+#define GFX_MODE_TEXT       0       /* yalnizca metin */
+#define GFX_MODE_GFX        1       /* yalnizca grafik */
+#define GFX_MODE_OVERLAY    2       /* grafik + ustunde bosluk olmayan metin hucreleri */
+#define GFX_ST_HALF         0x01    /* komut FIFO'su yaridan fazla dolu */
+#define GFX_ST_SWAP         0x02    /* SWAP vsync'i bekliyor */
+#define GFX_ST_BUSY         0x04    /* rasterizer calisiyor ya da FIFO'da komut var */
 
 #define GPU_CURSOR_HIDDEN   0
 #define GPU_CURSOR_STEADY   1

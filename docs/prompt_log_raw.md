@@ -511,3 +511,9 @@ kapattım
 tüm testler tamam
 ~~~~
 
+## #081 — 2026-12-02 15:52:13 (oturum 0d869941)
+
+~~~~text
+aşama 14 planla uygula
+~~~~
+

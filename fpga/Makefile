@@ -40,11 +40,13 @@ TB_font_rom_tb      := rtl/font_rom.v
 TB_text_ram_tb      := rtl/text_ram.v
 TB_text_renderer_tb := sim/vga_checker.v rtl/text_renderer.v rtl/text_ram.v rtl/font_rom.v rtl/vga_timing.v
 TB_spi_slave_tb     := rtl/spi_slave.v
-TB_cmd_decoder_tb   := rtl/cmd_decoder.v rtl/spi_slave.v rtl/text_ram.v
+TB_cmd_decoder_tb   := rtl/cmd_decoder.v rtl/spi_slave.v rtl/text_ram.v rtl/gfx_fifo.v
 TB_ps2_rx_tb        := rtl/ps2_rx.v
 TB_key_fifo_tb      := rtl/key_fifo.v
 TB_top_tb           := sim/vga_checker.v $(RTL)
-TESTBENCHES         := vga_timing_tb font_rom_tb text_ram_tb text_renderer_tb spi_slave_tb cmd_decoder_tb ps2_rx_tb key_fifo_tb top_tb
+TB_gfx_raster_tb    := rtl/gfx_raster.v rtl/gfx_fifo.v
+TB_gfx_top_tb       := $(RTL)
+TESTBENCHES         := vga_timing_tb font_rom_tb text_ram_tb text_renderer_tb spi_slave_tb cmd_decoder_tb ps2_rx_tb key_fifo_tb top_tb gfx_raster_tb gfx_top_tb
 
 .PHONY: gen sim frame build program clean $(TESTBENCHES)
 

@@ -58,6 +58,11 @@ void    gpu_puts(uint8_t x, uint8_t y, uint8_t attr, const char *str);
 void    gpu_cursor(uint8_t x, uint8_t y, uint8_t mode);
 uint8_t gpu_read_key(void);             /* FPGA tus FIFO'sundan bir scancode; bossa 0 */
 
+/* ---- drivers/gfx.S ----
+ * Grafik komutlari; gpu.S ile ayni kilidi (gpu_mutex) kullanir. */
+uint8_t gfx_status(void);                               /* GFX_ST_* bitleri */
+void    gfx_send(const uint8_t *buf, uint32_t len);     /* TAM komutlar, tek SPI cercevesi */
+
 /* ---- drivers/kbd.S ---- */
 extern volatile uint8_t  kbd_raw_log[KBD_RAW_LOG];  /* son ham scancode'lar (dairesel) */
 extern volatile uint32_t kbd_raw_count;             /* simdiye kadar okunan scancode sayisi */

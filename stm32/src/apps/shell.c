@@ -20,6 +20,7 @@
  * Yeni komut eklemek: bir cmd_* fonksiyonu yaz, commands[] tablosuna satir ekle.
  */
 #include "shell.h"
+#include "cube.h"
 #include "edit.h"
 #include "errtext.h"
 #include "fmt.h"
@@ -632,6 +633,25 @@ static int cmd_top(int argc, char **argv)
     return r < 0 ? fail("/proc/tasks", r) : 0;
 }
 
+static int cmd_cube(int argc, char **argv)
+{
+    int wire = 0;
+    int r;
+
+    if (argc > 1) {
+        if (argv[1][0] != '-' || argv[1][1] != 'w' || argv[1][2] != '\0') {
+            fail_msg("cube", "kullanim: cube [-w]");
+            return -E_INVAL;
+        }
+        wire = 1;
+    }
+    if (!interactive_only("cube")) {
+        return -E_INVAL;
+    }
+    r = cube_main(wire);                /* q'ya basilana kadar donmez */
+    return r < 0 ? fail("/dev/gfx", r) : 0;
+}
+
 /* Once dosya sistemini kaydeder: reset RAM'deki degisiklikleri siler. */
 static int cmd_reboot(int argc, char **argv)
 {
@@ -769,7 +789,7 @@ static const command_t commands[] = {
     { "top",    "",                 "canli gorev listesi ve %CPU (q: cikis)",   cmd_top,   0, 0 },
     { "reboot", "",                 "kaydeder ve yeniden baslatir",             cmd_reboot, 0, 0 },
     { "panic",  "",                 "bilerek hata olusturur: panik ekrani",     cmd_panic, 0, 0 },
-    { "cube",   "[-w]",             "donen 3B kup (Asama 14'te)",               cmd_later, 0, 7 },
+    { "cube",   "[-w]",             "donen 3B kup; -w tel kafes (q: cikis)",    cmd_cube,  0, 1 },
     { "accel",  "",                 "ivmeolcer (surucusuyle birlikte)",         cmd_later, 0, 7 },
 };
 

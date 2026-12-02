@@ -140,6 +140,10 @@ module top #(
     wire [4:0]  cursor_y;
     wire [1:0]  cursor_mode;
     wire        gpu_busy;
+    wire [1:0]  gfx_mode;
+    wire        gfx_wr, gfx_commit, gfx_abort, gfx_full, gfx_half;
+    wire [7:0]  gfx_wdata;
+    wire        gfx_swap_pending, gfx_busy;
     wire [7:0]  key_byte;       // tus FIFO'sunun basi
     wire        key_valid;      // FIFO bos degil
     wire        key_pop;        // bastaki tus okundu
@@ -162,7 +166,87 @@ module top #(
         .cursor_x      (cursor_x),
         .cursor_y      (cursor_y),
         .cursor_mode   (cursor_mode),
-        .busy          (gpu_busy)
+        .busy          (gpu_busy),
+        .gfx_mode      (gfx_mode),
+        .gfx_wr        (gfx_wr),
+        .gfx_wdata     (gfx_wdata),
+        .gfx_commit    (gfx_commit),
+        .gfx_abort     (gfx_abort),
+        .gfx_full      (gfx_full),
+        .gfx_half      (gfx_half),
+        .gfx_swap_pending (gfx_swap_pending),
+        .gfx_busy      (gfx_busy)
+    );
+
+    // -----------------------------------------------------------------------
+    // Grafik: komut FIFO'su -> rasterizer -> iki tampon (on / arka)
+    // -----------------------------------------------------------------------
+    wire        gfx_rd, gfx_empty;
+    wire [7:0]  gfx_rdata;
+    wire        gfx_front;          // gosterilen tampon
+    wire        gfx_we;
+    wire [14:0] gfx_waddr;
+    wire [3:0]  gfx_wpix;
+    wire [14:0] gfx_raddr;
+    wire [3:0]  gfx_rpix0, gfx_rpix1;
+
+    // vsync darbesinin basi (gorunur alan bitti): tampon degisimi burada yapilir
+    reg  vsync_d;
+    wire vsync_start = vsync_d && !vsync;
+
+    always @(posedge clk_50m or negedge rst_sync_n) begin
+        if (!rst_sync_n)
+            vsync_d <= 1'b1;
+        else
+            vsync_d <= vsync;
+    end
+
+    gfx_fifo u_gfx_fifo (
+        .clk_50m   (clk_50m),
+        .rst_n     (rst_sync_n),
+        .wr        (gfx_wr),
+        .wr_data   (gfx_wdata),
+        .wr_commit (gfx_commit),
+        .wr_abort  (gfx_abort),
+        .wr_full   (gfx_full),
+        .half_full (gfx_half),
+        .rd        (gfx_rd),
+        .rd_data   (gfx_rdata),
+        .empty     (gfx_empty)
+    );
+
+    gfx_raster u_gfx_raster (
+        .clk_50m      (clk_50m),
+        .rst_n        (rst_sync_n),
+        .fifo_empty   (gfx_empty),
+        .fifo_rd      (gfx_rd),
+        .fifo_data    (gfx_rdata),
+        .vsync_start  (vsync_start),
+        .front        (gfx_front),
+        .we           (gfx_we),
+        .waddr        (gfx_waddr),
+        .wdata        (gfx_wpix),
+        .busy         (gfx_busy),
+        .swap_pending (gfx_swap_pending)
+    );
+
+    // Rasterizer yalnizca GOSTERILMEYEN tampona yazar: front = 0 iken tampon 1'e
+    gfx_ram u_gfx_ram0 (
+        .clk_50m (clk_50m),
+        .we      (gfx_we && gfx_front),
+        .waddr   (gfx_waddr),
+        .wdata   (gfx_wpix),
+        .raddr   (gfx_raddr),
+        .rdata   (gfx_rpix0)
+    );
+
+    gfx_ram u_gfx_ram1 (
+        .clk_50m (clk_50m),
+        .we      (gfx_we && !gfx_front),
+        .waddr   (gfx_waddr),
+        .wdata   (gfx_wpix),
+        .raddr   (gfx_raddr),
+        .rdata   (gfx_rpix1)
     );
 
     // -----------------------------------------------------------------------
@@ -215,6 +299,7 @@ module top #(
 
     wire                  txt_hs, txt_vs, txt_vis;
     wire [COLOR_BITS-1:0] txt_r, txt_g, txt_b;
+    wire                  txt_opaque;
 
     text_renderer #(
         .COLOR_BITS   (COLOR_BITS),
@@ -240,7 +325,35 @@ module top #(
         .visible    (txt_vis),
         .r          (txt_r),
         .g          (txt_g),
-        .b          (txt_b)
+        .b          (txt_b),
+        .opaque     (txt_opaque)
+    );
+
+    // -----------------------------------------------------------------------
+    // Grafik katmani + mod secimi (renderer ile ayni 3 cevrim gecikme)
+    // -----------------------------------------------------------------------
+    wire [COLOR_BITS-1:0] mix_r, mix_g, mix_b;
+
+    gfx_mixer #(
+        .COLOR_BITS (COLOR_BITS)
+    ) u_gfx_mixer (
+        .clk_50m    (clk_50m),
+        .rst_n      (rst_sync_n),
+        .x          (x),
+        .y          (y),
+        .mode       (gfx_mode),
+        .front      (gfx_front),
+        .raddr      (gfx_raddr),
+        .rpix0      (gfx_rpix0),
+        .rpix1      (gfx_rpix1),
+        .txt_vis    (txt_vis),
+        .txt_opaque (txt_opaque),
+        .txt_r      (txt_r),
+        .txt_g      (txt_g),
+        .txt_b      (txt_b),
+        .r          (mix_r),
+        .g          (mix_g),
+        .b          (mix_b)
     );
 
     // -----------------------------------------------------------------------
@@ -283,9 +396,9 @@ module top #(
                 vga_g <= {COLOR_BITS{pat_d3[1]}};
                 vga_b <= {COLOR_BITS{pat_d3[0]}};
             end else begin
-                vga_r <= txt_r;
-                vga_g <= txt_g;
-                vga_b <= txt_b;
+                vga_r <= mix_r;
+                vga_g <= mix_g;
+                vga_b <= mix_b;
             end
         end
     end
