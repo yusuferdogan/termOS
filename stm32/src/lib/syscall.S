@@ -35,10 +35,13 @@
         SYSCALL sys_write,     SYSNO_WRITE
         SYSCALL sys_lseek,     SYSNO_LSEEK
         SYSCALL sys_mkdir,     SYSNO_MKDIR
+        SYSCALL sys_unlink,    SYSNO_UNLINK
+        SYSCALL sys_rename,    SYSNO_RENAME
         SYSCALL sys_stat,      SYSNO_STAT
         SYSCALL sys_readdir,   SYSNO_READDIR
         SYSCALL sys_chdir,     SYSNO_CHDIR
         SYSCALL sys_getcwd,    SYSNO_GETCWD
+        SYSCALL sys_sync,      SYSNO_SYNC
         SYSCALL sys_tty_mode,  SYSNO_TTY_MODE
         SYSCALL sys_uptime_ms, SYSNO_UPTIME_MS
 

@@ -16,7 +16,7 @@
 #define O_WRONLY        0x001
 #define O_RDWR          0x002
 #define O_ACCMODE       0x003
-#define O_CREAT         0x040   /* yoksa olustur (Asama 9) */
+#define O_CREAT         0x040   /* dosya yoksa olustur */
 #define O_TRUNC         0x200   /* acarken icerigi sil */
 #define O_APPEND        0x400   /* her yazma dosyanin sonuna */
 

@@ -12,9 +12,10 @@
 #define CONSOLE_PATH    "/dev/tty"
 
 extern const vfs_ops_t devfs_ops;       /* /dev : tty, null, led_green|orange|red|blue */
-extern const vfs_ops_t procfs_ops;      /* /proc: tasks, uptime, meminfo (salt okunur) */
+extern const vfs_ops_t procfs_ops;      /* /proc: tasks, uptime, meminfo, fs (salt okunur) */
+extern volatile uint32_t fs_init_error; /* 0 = dosya sistemi sorunsuz kuruldu */
 
-/* VFS'i kurar, devfs ve procfs'i mount eder, butun gorev tablolarini sifirlar
+/* VFS'i kurar, TermFS'i formatlayip kok yapar, devfs ve procfs'i mount eder, gorev tablolarini sifirlar
  * (fd 0-2 = /dev/tty). tty_init'ten sonra, os_start'tan once cagrilir. */
 void fs_init(void);
 

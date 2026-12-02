@@ -4,7 +4,7 @@
  * Uygulamalar cekirdege yalnizca bu fonksiyonlarla girer. Basarisizlikta
  * negatif hata kodu doner (-E_NOSYS, -E_BADF, -E_FAULT, -E_INVAL;
  * kernel_layout.h). fd 0, 1, 2 her gorevde /dev/tty'ye acik baslar.
- * mkdir, unlink, rename (Asama 9) ve sync (Asama 10) simdilik -E_NOSYS dondurur.
+ * sync (Asama 10) simdilik -E_NOSYS dondurur.
  */
 #ifndef SYSCALL_H
 #define SYSCALL_H
@@ -22,7 +22,10 @@ int      sys_close(int fd);
 int      sys_read(int fd, void *buf, uint32_t n);          /* okunan bayt sayisi */
 int      sys_write(int fd, const void *buf, uint32_t n);   /* yazilan bayt sayisi */
 int      sys_lseek(int fd, int32_t off, uint32_t whence);  /* yeni konum */
-int      sys_mkdir(const char *path);                      /* Asama 9; simdilik -E_NOSYS */
+int      sys_mkdir(const char *path);
+int      sys_unlink(const char *path);                     /* dosya ya da bos klasor */
+int      sys_rename(const char *old_path, const char *new_path);   /* hedef varsa -E_EXIST */
+int      sys_sync(void);                                   /* Asama 10; simdilik -E_NOSYS */
 int      sys_stat(const char *path, struct sys_stat *st);
 int      sys_readdir(int fd, struct sys_dirent *ent);      /* 1 = girdi okundu, 0 = klasor bitti */
 int      sys_chdir(const char *path);

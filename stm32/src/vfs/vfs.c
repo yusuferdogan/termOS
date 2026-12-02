@@ -4,9 +4,10 @@
  * Bu dosya donanima ve cekirdege dokunmaz (gorev numarasi arguman olarak
  * gelir); bu yuzden PC'de sahte bir dosya sistemiyle sinanir (tests/test_vfs.c).
  *
- * Kok ("/") icin simdilik kucuk bir yerlesik dosya sistemi vardir: icinde
- * dosya yoktur, "ls /" mount edilmis dosya sistemlerini (dev, proc) listeler.
- * Asama 9'da yerini TermFS alacak.
+ * Kok ("/") icin kucuk bir yerlesik dosya sistemi vardir: icinde dosya yoktur,
+ * "ls /" mount edilmis dosya sistemlerini listeler. Kartta vfs_mount_root ile
+ * yerini TermFS alir (orada /dev ve /proc TermFS'teki bos klasorlerdir, devfs
+ * ve procfs onlarin ustune mount edilir); yerlesik kok testlerde kullanilir.
  */
 #include "vfs.h"
 
@@ -177,6 +178,16 @@ void vfs_init(void)
     }
 }
 
+int vfs_mount_root(const vfs_ops_t *ops, uint32_t root_ino)
+{
+    if (ops == 0 || ops->lookup == 0 || ops->stat == 0) {
+        return -E_INVAL;
+    }
+    mounts[0].ops = ops;
+    mounts[0].root = root_ino;
+    return 0;
+}
+
 int vfs_mount(const char *prefix, const vfs_ops_t *ops, uint32_t root_ino)
 {
     uint32_t len = str_len(prefix);
@@ -272,6 +283,73 @@ static int resolve(uint32_t task, const char *path, const vfs_ops_t **ops, uint3
     return resolve_abs(abs, ops, ino);
 }
 
+static int is_mount_point(const char *abs)
+{
+    for (uint32_t i = 1; i < VFS_MOUNT_MAX; i++) {
+        if (mounts[i].ops != 0 && str_eq(mounts[i].prefix, abs)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/*
+ * Olusturma / silme / tasima icin: yolun SON bileseni haric kismini cozer.
+ * "/home/a.txt" -> dir = /home klasoru, name = "a.txt". Son bilesenin var
+ * olmasi gerekmez. Kok ve mount noktalari bu islemlerin hedefi olamaz (-E_BUSY).
+ */
+static int resolve_parent(uint32_t task, const char *path, const vfs_ops_t **ops, uint32_t *dir,
+                          char *name, char *abs)
+{
+    struct sys_stat st;
+    uint32_t cut = 0;
+    uint32_t k = 0;
+    int r = vfs_normalize(tasks[task].cwd, path, abs);
+
+    if (r < 0) {
+        return r;
+    }
+    if (abs[1] == '\0' || is_mount_point(abs)) {
+        return -E_BUSY;
+    }
+    for (uint32_t i = 0; abs[i] != '\0'; i++) {
+        if (abs[i] == '/') {
+            cut = i;                    /* son '/' */
+        }
+    }
+    while ((name[k] = abs[cut + 1 + k]) != '\0') {
+        k++;
+    }
+    if (cut == 0) {
+        r = resolve_abs("/", ops, dir);
+    } else {
+        abs[cut] = '\0';                /* gecici olarak ust klasorun yolu */
+        r = resolve_abs(abs, ops, dir);
+        abs[cut] = '/';
+    }
+    if (r < 0) {
+        return r;
+    }
+    r = (*ops)->stat(*dir, &st);
+    if (r < 0) {
+        return r;
+    }
+    return st.type == FS_TYPE_DIR ? 0 : -E_NOTDIR;
+}
+
+/* Bu dosya herhangi bir gorevde acik mi? */
+static int is_open(const vfs_ops_t *ops, uint32_t ino)
+{
+    for (uint32_t t = 0; t < VFS_TASK_MAX; t++) {
+        for (uint32_t i = 0; i < FS_FD_MAX; i++) {
+            if (tasks[t].fd[i].ops == ops && tasks[t].fd[i].ino == ino) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /* ---- gorev tablolari ---- */
 
 void vfs_task_reset(uint32_t task, const char *console_path)
@@ -315,8 +393,28 @@ int vfs_open(uint32_t task, const char *path, uint32_t flags)
         return -E_INVAL;
     }
     r = resolve(task, path, &ops, &ino, abs);
+    if (r == -E_NOENT && (flags & O_CREAT) != 0) {
+        char     name[FS_NAME_MAX + 1];
+        uint32_t dir;
+        int      fd = 0;
+
+        while (fd < FS_FD_MAX && tasks[task].fd[fd].ops != 0) {
+            fd++;
+        }
+        if (fd == FS_FD_MAX) {
+            return -E_MFILE;    /* fd yoksa dosyayi hic olusturma */
+        }
+        r = resolve_parent(task, path, &ops, &dir, name, abs);
+        if (r < 0) {
+            return r;           /* aradaki bir klasor yok: -E_NOENT */
+        }
+        if (ops->create == 0) {
+            return -E_ROFS;
+        }
+        r = ops->create(dir, name, &ino);
+    }
     if (r < 0) {
-        return r;               /* O_CREAT: dosya olusturma Asama 9'da */
+        return r;
     }
     r = ops->stat(ino, &st);
     if (r < 0) {
@@ -490,6 +588,99 @@ int vfs_stat(uint32_t task, const char *path, struct sys_stat *st)
         return r;
     }
     return ops->stat(ino, st);
+}
+
+int vfs_fd_type(uint32_t task, int fd)
+{
+    file_t *f = get_file(task, fd);
+
+    return f == 0 ? -E_BADF : (int)f->type;
+}
+
+int vfs_mkdir(uint32_t task, const char *path)
+{
+    char abs[FS_PATH_MAX];
+    char name[FS_NAME_MAX + 1];
+    const vfs_ops_t *ops;
+    uint32_t dir;
+    int r;
+
+    if (task >= VFS_TASK_MAX) {
+        return -E_INVAL;
+    }
+    r = resolve_parent(task, path, &ops, &dir, name, abs);
+    if (r < 0) {
+        return r == -E_BUSY ? -E_EXIST : r;     /* kok ve mount noktalari zaten var */
+    }
+    return ops->mkdir == 0 ? -E_ROFS : ops->mkdir(dir, name);
+}
+
+int vfs_unlink(uint32_t task, const char *path)
+{
+    char abs[FS_PATH_MAX];
+    char name[FS_NAME_MAX + 1];
+    const vfs_ops_t *ops;
+    uint32_t dir;
+    uint32_t ino;
+    int r;
+
+    if (task >= VFS_TASK_MAX) {
+        return -E_INVAL;
+    }
+    r = resolve_parent(task, path, &ops, &dir, name, abs);
+    if (r < 0) {
+        return r;
+    }
+    if (ops->unlink == 0) {
+        return -E_ROFS;
+    }
+    r = ops->lookup(dir, name, &ino);
+    if (r < 0) {
+        return r;
+    }
+    if (is_open(ops, ino)) {
+        return -E_BUSY;         /* inode bosalirsa acik fd baska bir dosyayi gosterirdi */
+    }
+    return ops->unlink(dir, name);
+}
+
+int vfs_rename(uint32_t task, const char *old_path, const char *new_path)
+{
+    char old_abs[FS_PATH_MAX];
+    char new_abs[FS_PATH_MAX];
+    char old_name[FS_NAME_MAX + 1];
+    char new_name[FS_NAME_MAX + 1];
+    const vfs_ops_t *old_ops;
+    const vfs_ops_t *new_ops;
+    uint32_t old_dir;
+    uint32_t new_dir;
+    uint32_t k = 0;
+    int r;
+
+    if (task >= VFS_TASK_MAX) {
+        return -E_INVAL;
+    }
+    r = resolve_parent(task, old_path, &old_ops, &old_dir, old_name, old_abs);
+    if (r < 0) {
+        return r;
+    }
+    r = resolve_parent(task, new_path, &new_ops, &new_dir, new_name, new_abs);
+    if (r < 0) {
+        return r;
+    }
+    if (old_ops != new_ops) {
+        return -E_XDEV;
+    }
+    if (old_ops->rename == 0) {
+        return -E_ROFS;
+    }
+    while (old_abs[k] != '\0' && old_abs[k] == new_abs[k]) {
+        k++;
+    }
+    if (old_abs[k] == '\0' && new_abs[k] == '/') {
+        return -E_INVAL;        /* klasor kendi icine tasinamaz: /a -> /a/b/c */
+    }
+    return old_ops->rename(old_dir, old_name, new_dir, new_name);
 }
 
 int vfs_chdir(uint32_t task, const char *path)

@@ -333,7 +333,15 @@ static void test_files(void)
 
     /* hatalar */
     CHECK(vfs_open(0, "/mnt/yok", O_RDONLY) == -E_NOENT);
-    CHECK(vfs_open(0, "/mnt/yok", O_WRONLY | O_CREAT) == -E_NOENT);    /* olusturma Asama 9'da */
+    CHECK(vfs_open(0, "/mnt/yok", O_WRONLY | O_CREAT) == -E_ROFS);     /* bu FS olusturmayi desteklemiyor */
+    CHECK(vfs_open(0, "/mnt/a.txt", O_RDONLY | O_CREAT) == 0 && vfs_close(0, 0) == 0);  /* var olan: sadece acar */
+    CHECK(vfs_open(0, "/yok", O_WRONLY | O_CREAT) == -E_ROFS);         /* yerlesik kok de */
+    CHECK(vfs_mkdir(0, "/mnt/yeni") == -E_ROFS);
+    CHECK(vfs_unlink(0, "/mnt/a.txt") == -E_ROFS);
+    CHECK(vfs_rename(0, "/mnt/a.txt", "/mnt/b.txt") == -E_ROFS);
+    CHECK(vfs_unlink(0, "/mnt") == -E_BUSY);                           /* mount noktasi */
+    CHECK(vfs_mkdir(0, "/mnt") == -E_EXIST);
+    CHECK(vfs_fd_type(0, 0) == -E_BADF);
     CHECK(vfs_open(0, "/mnt/a.txt", 3) == -E_INVAL);                   /* gecersiz kip */
     CHECK(vfs_open(0, "/mnt/sub", O_WRONLY) == -E_ISDIR);
     CHECK(vfs_open(0, "/mnt/sub", O_RDWR) == -E_ISDIR);

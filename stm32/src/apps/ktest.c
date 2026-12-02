@@ -18,7 +18,9 @@
 #include "drivers.h"
 #include "fmt.h"
 #include "kernel.h"
+#include "fs_dev.h"
 #include "syscall.h"
+#include "termfs.h"
 #include "tty.h"
 
 #define KT_NAME_WIDTH   22
@@ -417,7 +419,7 @@ static int test_syscall(void)
     CHECK(dt >= 19 && dt <= 26);
     CHECK(sys_yield() == 0);
     CHECK(svc_bad_number() == -E_NOSYS);
-    CHECK(sys_mkdir("x") == -E_NOSYS);          /* tabloda var, henuz yazilmadi */
+    CHECK(sys_sync() == -E_NOSYS);              /* tabloda var, henuz yazilmadi */
     CHECK((read_control() & CONTROL_NPRIV) == 0);       /* hala ayricalikli */
 
     CHECK(k_user_range_ok(MEM_RAM_BASE, 16, 1) == 1);
@@ -665,11 +667,13 @@ static int test_vfs(void)
     CHECK(sys_chdir("..") == 0);
     CHECK(sys_getcwd(buf, sizeof buf) == 1);
 
-    /* klasor listeleme: kokte dev ve proc */
+    /* klasor listeleme: kok TermFS'tir; dev ve proc onun bos klasorleri (mount noktalari) */
     fd = sys_open("/", O_RDONLY);
     CHECK(fd == 3);
     CHECK(sys_readdir(fd, &ent) == 1 && ent.name[0] == 'd' && ent.type == FS_TYPE_DIR);
     CHECK(sys_readdir(fd, &ent) == 1 && ent.name[0] == 'p');
+    CHECK(sys_readdir(fd, &ent) == 1 && ent.name[0] == 'e');    /* etc, home: TermFS'ten */
+    CHECK(sys_readdir(fd, &ent) == 1 && ent.name[0] == 'h');
     CHECK(sys_readdir(fd, &ent) == 0);
     CHECK(sys_read(fd, buf, 4) == -E_ISDIR);
     CHECK(sys_close(fd) == 0);
@@ -682,6 +686,89 @@ static int test_vfs(void)
     for (fd = 3; fd < FS_FD_MAX; fd++) {
         CHECK(sys_close(fd) == 0);
     }
+    CHECK((read_control() & CONTROL_NPRIV) == 0);
+    return 1;
+}
+
+/* 13: TermFS, gercek goruntu (CCM RAM) uzerinde ve svc yolundan. Mantigin
+ * ayrintili testi PC'dedir (tests/test_termfs.c); burada kartta da ayni
+ * calistigi, kilidin ve isaretci denetiminin yerinde oldugu sinanir. */
+static int test_termfs(void)
+{
+    static char buf[KMEM_BLOCK_SIZE];
+    static char big[700];
+    termfs_stats_t before;
+    termfs_stats_t now;
+    struct sys_stat st;
+    int fd;
+    int n;
+
+    CHECK(fs_init_error == 0);
+    CHECK(termfs_check() == 0);
+    termfs_stats(&before);
+
+    /* ilk acilis dosyalari */
+    fd = sys_open("/etc/motd", O_RDONLY);
+    CHECK(fd == 3);
+    n = sys_read(fd, buf, sizeof buf);
+    CHECK(n > 10 && has_text(buf, n, "TermOS"));
+    CHECK(sys_close(fd) == 0);
+    CHECK(sys_stat("/home/readme.txt", &st) == 0 && st.type == FS_TYPE_FILE && st.size > 10);
+
+    /* klasor + dosya: blok sinirini asan yazma, geri okuma */
+    CHECK(sys_mkdir("/kt") == 0);
+    CHECK(sys_mkdir("/kt") == -E_EXIST);
+    CHECK(sys_chdir("/kt") == 0);
+    for (uint32_t i = 0; i < sizeof big; i++) {
+        big[i] = (char)('a' + i % 23u);
+    }
+    fd = sys_open("a.bin", O_RDWR | O_CREAT);
+    CHECK(fd == 3);
+    CHECK(sys_write(fd, big, sizeof big) == (int)sizeof big);
+    CHECK(sys_lseek(fd, 500, SEEK_SET) == 500);
+    CHECK(sys_read(fd, buf, 100) == 100);
+    for (uint32_t i = 0; i < 100; i++) {
+        CHECK(buf[i] == big[500 + i]);
+    }
+    CHECK(sys_read(fd, buf, sizeof buf) == 100 && sys_read(fd, buf, 1) == 0);
+    CHECK(sys_stat("/kt/a.bin", &st) == 0 && st.size == sizeof big);
+    termfs_stats(&now);
+    CHECK(now.blocks_free == before.blocks_free - 3);          /* klasor 1 + dosya 2 blok */
+    CHECK(now.inodes_free == before.inodes_free - 2);
+
+    /* acik dosya silinmez; ekleme; tasima; bos olmayan klasor silinmez */
+    CHECK(sys_unlink("a.bin") == -E_BUSY);
+    CHECK(sys_close(fd) == 0);
+    fd = sys_open("a.bin", O_WRONLY | O_APPEND);
+    CHECK(sys_write(fd, "SON", 3) == 3);
+    CHECK(sys_close(fd) == 0);
+    CHECK(sys_stat("a.bin", &st) == 0 && st.size == sizeof big + 3);
+    CHECK(sys_rename("a.bin", "/home/b.bin") == 0);
+    CHECK(sys_stat("a.bin", &st) == -E_NOENT);
+    CHECK(sys_rename("/home/b.bin", "/dev/b.bin") == -E_XDEV);
+    CHECK(sys_rename("/home/b.bin", "/kt/c.bin") == 0);
+    CHECK(sys_chdir("/") == 0);
+    CHECK(sys_unlink("/kt") == -E_NOTEMPTY);
+    CHECK(sys_unlink("/dev") == -E_BUSY);                       /* mount noktasi */
+    CHECK(sys_mkdir("/proc/x") == -E_ROFS);
+    CHECK(sys_open("/dev/yeni", O_WRONLY | O_CREAT) == -E_ROFS);
+
+    /* isaretci denetimi */
+    CHECK(sys_mkdir((const char *)0x40000000u) == -E_FAULT);
+    CHECK(sys_unlink((const char *)0) == -E_FAULT);
+    CHECK(sys_rename("/kt/c.bin", (const char *)0x40000000u) == -E_FAULT);
+    CHECK(sys_stat("/kt/c.bin", &st) == 0);                     /* basarisiz tasima dosyayi oynatmadi */
+
+    /* temizlik: disk basladigi duruma doner, goruntu tutarli */
+    fd = sys_open("/kt/c.bin", O_RDONLY);
+    CHECK(sys_lseek(fd, -3, SEEK_END) == (int)sizeof big);
+    CHECK(sys_read(fd, buf, 8) == 3 && buf[0] == 'S' && buf[2] == 'N');
+    CHECK(sys_close(fd) == 0);
+    CHECK(sys_unlink("/kt/c.bin") == 0);
+    CHECK(sys_unlink("/kt") == 0);
+    termfs_stats(&now);
+    CHECK(now.blocks_free == before.blocks_free && now.inodes_free == before.inodes_free);
+    CHECK(termfs_check() == 0);
     CHECK((read_control() & CONTROL_NPRIV) == 0);
     return 1;
 }
@@ -703,6 +790,7 @@ static const struct {
     { "konsol (tty)",       test_tty   },
     { "bellek ayirici",     test_kmem  },
     { "dosya sistemi (VFS)", test_vfs  },
+    { "TermFS",             test_termfs },
 };
 
 /* Adi yazar ve KT_NAME_WIDTH sutuna kadar noktayla doldurur. */

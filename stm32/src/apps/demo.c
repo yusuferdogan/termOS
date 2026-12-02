@@ -1,5 +1,5 @@
 /*
- * demo.c — Asama 7-8 demosu: AYRICALIKSIZ bir uygulama, gecici komut satiri
+ * demo.c — Asama 7-9 demosu: AYRICALIKSIZ bir uygulama, gecici komut satiri
  *
  * Bu dosya cekirdegin ya da suruculerin hicbir fonksiyonunu cagirmaz; yalnizca
  * sistem cagrilarini (syscall.h) kullanir. Ekran ve klavye de birer dosyadir
@@ -9,7 +9,10 @@
  *   ls [yol]            klasoru listeler
  *   cat yol             dosyayi ekrana basar
  *   echo yazi           yaziyi ekrana basar
- *   echo yazi > yol     yaziyi dosyaya yazar (ornek: echo on > /dev/led_blue)
+ *   echo yazi > yol     yaziyi dosyaya yazar, yoksa olusturur (>> sona ekler)
+ *   mkdir yol, rm yol   klasor olustur / dosya ya da bos klasor sil
+ *   mv eski yeni        tasi / yeniden adlandir
+ *   touch yol           bos dosya olustur
  *   cd [yol], pwd       calisma dizini
  *   temizle, sure, ham  (Asama 7'den)
  */
@@ -59,6 +62,8 @@ static void out_u32(uint32_t v)
     out(num);
 }
 
+static void cmd_cat(const char *path);
+
 static void banner(void)
 {
     uint32_t control;
@@ -66,7 +71,7 @@ static void banner(void)
     __asm__ volatile ("mrs %0, control" : "=r" (control));
     demo_control = control;
 
-    out("\n" ESC "[44;37m TermOS - Asama 8: VFS, /dev ve /proc " ESC "[0m\n\n");
+    out("\n" ESC "[44;37m TermOS - Asama 9: TermFS (RAM dosya sistemi) " ESC "[0m\n\n");
     out("Bu yaziyi ayricaliksiz bir gorev sys_write ile basiyor.\n");
     out("  gorev no (sys_getpid) : ");
     out_u32((uint32_t)sys_getpid());
@@ -80,8 +85,9 @@ static void banner(void)
     out("  arka planlar          : "
         ESC "[41m    " ESC "[42m    " ESC "[43m    " ESC "[44m    "
         ESC "[45m    " ESC "[46m    " ESC "[47m    " ESC "[0m\n\n");
-    out("Komutlar: " ESC "[33mls  cat  echo  cd  pwd  temizle  sure  ham" ESC "[0m\n");
-    out("Dene    : ls /dev    cat /proc/tasks    echo on > /dev/led_blue\n");
+    cmd_cat("/etc/motd");
+    out("\nKomutlar: " ESC "[33mls cat echo mkdir rm mv touch cd pwd temizle sure ham" ESC "[0m\n");
+    out("Dene    : cd /home   echo merhaba > a.txt   cat a.txt   ls   cat /proc/fs\n");
 }
 
 /* Ham kip: her tus aninda gelir, yanki yok. q ile cikilir. */
@@ -125,6 +131,12 @@ static void out_error(const char *what, int err)
     case E_NAMETOOLONG: msg = "ad cok uzun"; break;
     case E_NOMEM:       msg = "bellek kalmadi"; break;
     case E_ACCES:       msg = "bu dosyada yapilamaz"; break;
+    case E_EXIST:       msg = "zaten var"; break;
+    case E_NOTEMPTY:    msg = "klasor bos degil"; break;
+    case E_NOSPC:       msg = "diskte yer kalmadi"; break;
+    case E_FBIG:        msg = "dosya cok buyuk (en fazla 6144 bayt)"; break;
+    case E_BUSY:        msg = "kullanimda"; break;
+    case E_XDEV:        msg = "baska bir dosya sistemine tasinamaz"; break;
     default:            msg = "hata"; break;
     }
     out(ESC "[31m");
@@ -195,6 +207,7 @@ static void cmd_cat(const char *path)
 static void cmd_echo(char *args)
 {
     char    *path = 0;
+    uint32_t mode = O_TRUNC;
     uint32_t len;
     int      fd = 1;
     int      r;
@@ -203,6 +216,10 @@ static void cmd_echo(char *args)
         if (args[i] == '>') {
             args[i] = '\0';
             path = &args[i + 1];
+            if (*path == '>') {         /* ">>": sona ekle */
+                mode = O_APPEND;
+                path++;
+            }
             while (*path == ' ') {
                 path++;
             }
@@ -219,7 +236,7 @@ static void cmd_echo(char *args)
             out("kullanim: echo yazi > dosya\n");
             return;
         }
-        fd = sys_open(path, O_WRONLY | O_CREAT | O_TRUNC);
+        fd = sys_open(path, O_WRONLY | O_CREAT | mode);
         if (fd < 0) {
             out_error(path, fd);
             return;
@@ -311,6 +328,32 @@ void demo_task(void *arg)
         } else if (str_eq(line, "cd")) {
             n = sys_chdir(*args != '\0' ? args : "/");
             if (n < 0) {
+                out_error(args, n);
+            }
+        } else if (str_eq(line, "mkdir") || str_eq(line, "rm") || str_eq(line, "touch")) {
+            if (*args == '\0') {
+                out("kullanim: mkdir | rm | touch  yol\n");
+            } else {
+                if (line[0] == 'm') {
+                    n = sys_mkdir(args);
+                } else if (line[0] == 'r') {
+                    n = sys_unlink(args);
+                } else {
+                    n = sys_open(args, O_WRONLY | O_CREAT);
+                    if (n >= 0) {
+                        n = sys_close(n);
+                    }
+                }
+                if (n < 0) {
+                    out_error(args, n);
+                }
+            }
+        } else if (str_eq(line, "mv")) {
+            char *to = split_command(args);
+
+            if (*args == '\0' || *to == '\0') {
+                out("kullanim: mv eski yeni\n");
+            } else if ((n = sys_rename(args, to)) < 0) {
                 out_error(args, n);
             }
         } else if (str_eq(line, "pwd")) {

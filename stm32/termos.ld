@@ -9,7 +9,7 @@
  *          (CLAUDE.md 2.3.4). Kod oraya tasarsa linker hata verir.
  *   RAM    ana SRAM (112 KB + 16 KB bitisik): degiskenler ve acilis yigini.
  *   CCM    cekirdege bagli 64 KB RAM: TermFS goruntusu ve gorev yiginlari
- *          (.ccm_bss: gorev yiginlari; TermFS goruntusu Asama 9'da eklenecek).
+ *          (.ccm_fs: TermFS goruntusu, 48 KB; .ccm_bss: gorev yiginlari).
  */
 
 ENTRY(Reset_Handler)
@@ -76,9 +76,12 @@ SECTIONS
         _ebss = .;
     } > RAM
 
-    /* CCM RAM: gorev yiginlari (sifirlanmaz; os_task_create doldurur) */
+    /* CCM RAM: once TermFS goruntusu (48 KB, 0x10000000; fs_init formatlar),
+     * sonra gorev yiginlari (sifirlanmaz; os_task_create doldurur) */
     .ccm_bss (NOLOAD) :
     {
+        . = ALIGN(8);
+        *(.ccm_fs)
         . = ALIGN(8);
         *(.ccm_bss)
         *(.ccm_bss*)

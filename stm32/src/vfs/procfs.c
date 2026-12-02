@@ -11,16 +11,17 @@
  * arada icerik degismis olabilir (ornegin uptime); kucuk dosyalar tek read'e
  * sigdigi icin pratikte sorun olmaz.
  *
- * Ileride: /proc/fs (TermFS blok kullanimi, Asama 9-10).
+ *   /proc/fs       TermFS blok ve inode kullanimi (df bunu okuyacak)
  */
 #include "fs_dev.h"
 #include "fmt.h"
 #include "kernel.h"
+#include "termfs.h"
 
-enum { PROC_TASKS = 1, PROC_UPTIME, PROC_MEMINFO, PROC_COUNT_PLUS_1 };
+enum { PROC_TASKS = 1, PROC_UPTIME, PROC_MEMINFO, PROC_FS, PROC_COUNT_PLUS_1 };
 #define NODE_COUNT (PROC_COUNT_PLUS_1 - 1)
 
-static const char *const names[NODE_COUNT] = { "tasks", "uptime", "meminfo" };
+static const char *const names[NODE_COUNT] = { "tasks", "uptime", "meminfo", "fs" };
 
 static int name_eq(const char *a, const char *b)
 {
@@ -99,6 +100,30 @@ static void gen_meminfo(strbuf_t *sb)
     sb_puts(sb, " bayt (en fazla kullanilan / ayrilan)\n");
 }
 
+static void gen_fs(strbuf_t *sb)
+{
+    termfs_stats_t st;
+
+    termfs_stats(&st);
+    sb_puts(sb, "dosya sistemi   : TermFS (RAM, ");
+    sb_u32(sb, TFS_IMAGE_SIZE / 1024u);
+    sb_puts(sb, " KB goruntu)\nblok boyu       : ");
+    sb_u32(sb, TFS_BLOCK_SIZE);
+    sb_puts(sb, " bayt\nveri bloklari   : ");
+    sb_u32(sb, st.blocks_total - st.blocks_free);
+    sb_puts(sb, " dolu / ");
+    sb_u32(sb, st.blocks_total);
+    sb_puts(sb, " (");
+    sb_u32(sb, st.blocks_free * TFS_BLOCK_SIZE);
+    sb_puts(sb, " bayt bos)\ninode           : ");
+    sb_u32(sb, st.inodes_total - st.inodes_free);
+    sb_puts(sb, " dolu / ");
+    sb_u32(sb, st.inodes_total);
+    sb_puts(sb, "\ndegisiklik no   : ");
+    sb_u32(sb, termfs_generation());
+    sb_puts(sb, "\nkalicilik       : yok (flash snapshot Asama 10'da)\n");
+}
+
 static int proc_lookup(uint32_t dir, const char *name, uint32_t *ino)
 {
     if (dir != PROCFS_ROOT) {
@@ -133,6 +158,9 @@ static int proc_read(uint32_t ino, uint32_t off, void *buf, uint32_t n)
         break;
     case PROC_UPTIME:
         gen_uptime(&sb);
+        break;
+    case PROC_FS:
+        gen_fs(&sb);
         break;
     default:
         gen_meminfo(&sb);

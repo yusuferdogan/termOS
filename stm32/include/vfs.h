@@ -11,7 +11,8 @@
  *      bayt, hangi kiple acildi) ve calisma dizini.
  *
  * Her dosya sistemi bir vfs_ops tablosu doldurur; dosyalarini kendi sectigi
- * 32 bitlik numaralarla (ino) tanitir. Desteklemedigi islemin isaretcisi 0 olur.
+ * 32 bitlik numaralarla (ino) tanitir. Desteklemedigi islemin isaretcisi 0 olur
+ * (yazma / olusturma islemleri icin VFS -E_ROFS dondurur).
  * Butun fonksiyonlar 0 / pozitif (basari) ya da negatif hata kodu (-E_*) dondurur.
  *
  * "task" argumani gorev numarasidir (0..VFS_TASK_MAX-1). Bir gorevin tablosuna
@@ -37,10 +38,17 @@ typedef struct vfs_ops {
     /* klasorun index'inci girdisi; girdi kalmadiysa -E_NOENT */
     int (*readdir)(uint32_t dir, uint32_t index, struct sys_dirent *ent);
     int (*stat)(uint32_t ino, struct sys_stat *st);
-    /* Asama 9'da (TermFS) eklenecekler: create, mkdir, unlink, rename */
+    /* dir klasorunde bos bir dosya / klasor olusturur; ad varsa -E_EXIST */
+    int (*create)(uint32_t dir, const char *name, uint32_t *ino);
+    int (*mkdir)(uint32_t dir, const char *name);
+    /* dosyayi ya da BOS klasoru siler */
+    int (*unlink)(uint32_t dir, const char *name);
+    /* ayni dosya sistemi icinde tasir / yeniden adlandirir; hedef varsa -E_EXIST */
+    int (*rename)(uint32_t old_dir, const char *old_name, uint32_t new_dir, const char *new_name);
 } vfs_ops_t;
 
 void vfs_init(void);                    /* mount tablosunu bosaltir, "/" yi kurar, gorevleri sifirlar */
+int  vfs_mount_root(const vfs_ops_t *ops, uint32_t root_ino);          /* "/" yi bu dosya sistemi yapar */
 int  vfs_mount(const char *prefix, const vfs_ops_t *ops, uint32_t root_ino);    /* "/dev" gibi tek duzeyli */
 /* Gorevin tablosunu sifirlar: cwd = "/", fd 0-2 = console_path (0 ise hepsi kapali). */
 void vfs_task_reset(uint32_t task, const char *console_path);
@@ -52,6 +60,10 @@ int  vfs_write(uint32_t task, int fd, const void *buf, uint32_t n);
 int  vfs_lseek(uint32_t task, int fd, int32_t off, uint32_t whence);    /* yeni konum */
 int  vfs_readdir(uint32_t task, int fd, struct sys_dirent *ent);        /* 1 girdi okundu, 0 bitti */
 int  vfs_stat(uint32_t task, const char *path, struct sys_stat *st);
+int  vfs_mkdir(uint32_t task, const char *path);
+int  vfs_unlink(uint32_t task, const char *path);                       /* acik dosya silinmez: -E_BUSY */
+int  vfs_rename(uint32_t task, const char *old_path, const char *new_path);
+int  vfs_fd_type(uint32_t task, int fd);                                /* FS_TYPE_* ya da -E_BADF */
 int  vfs_chdir(uint32_t task, const char *path);
 int  vfs_getcwd(uint32_t task, char *buf, uint32_t n);                  /* yolun boyu */
 

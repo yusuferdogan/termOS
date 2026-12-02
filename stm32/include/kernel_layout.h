@@ -197,13 +197,19 @@
 #define E_NOMEM             12      /* bellek kalmadi */
 #define E_ACCES             13      /* bu islem bu dosyada yapilamaz */
 #define E_FAULT             14      /* gecersiz adres */
+#define E_BUSY              16      /* kullanimda (acik dosya, mount noktasi) */
+#define E_EXIST             17      /* bu adda bir sey zaten var */
+#define E_XDEV              18      /* iki ayri dosya sistemi arasinda tasinamaz */
 #define E_NOTDIR            20      /* klasor degil */
 #define E_ISDIR             21      /* klasor (dosya islemi yapilamaz) */
 #define E_INVAL             22      /* gecersiz arguman */
 #define E_MFILE             24      /* gorevin butun fd'leri dolu */
+#define E_FBIG              27      /* dosya en buyuk boyu asiyor */
+#define E_NOSPC             28      /* diskte yer (blok ya da inode) kalmadi */
 #define E_ROFS              30      /* salt okunur dosya sistemi */
 #define E_NAMETOOLONG       36      /* ad ya da yol cok uzun */
 #define E_NOSYS             38      /* boyle bir cagri yok / henuz yazilmadi */
+#define E_NOTEMPTY          39      /* klasor bos degil */
 
 /* Sabit bloklu bellek ayirici (kernel/kmem.S) */
 #define KMEM_BLOCK_SIZE     512

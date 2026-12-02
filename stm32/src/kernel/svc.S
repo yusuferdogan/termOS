@@ -203,9 +203,9 @@ k_syscall_table:
         .word   k_sys_read              /*  6 read(fd, buf, n) */
         .word   k_sys_write             /*  7 write(fd, buf, n) */
         .word   k_sys_lseek             /*  8 lseek(fd, off, whence) */
-        .word   k_sys_nosys             /*  9 mkdir     (Asama 9) */
-        .word   k_sys_nosys             /* 10 unlink    (Asama 9) */
-        .word   k_sys_nosys             /* 11 rename    (Asama 9) */
+        .word   k_sys_mkdir             /*  9 mkdir(path) */
+        .word   k_sys_unlink            /* 10 unlink(path) */
+        .word   k_sys_rename            /* 11 rename(old, new) */
         .word   k_sys_stat              /* 12 stat(path, *st) */
         .word   k_sys_readdir           /* 13 readdir(fd, *ent) */
         .word   k_sys_chdir             /* 14 chdir(path) */

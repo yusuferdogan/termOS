@@ -234,10 +234,9 @@ Katmanlar (alttan üste):
   tarafı ve işaretçi denetimi `vfs/sys_file.c`'de. Dosya sistemleri dosyalarını 32 bitlik
   `ino` ile tanıtır; aygıtlarda (`FS_TYPE_DEV`) konum tutulmaz. Mount noktaları yalnızca
   kökün hemen altındadır. `vfs_ops`'ta şimdilik `lookup, read, write, truncate, readdir,
-  stat` var; `create, mkdir, unlink, rename` Aşama 9'da TermFS ile eklenir (o zamana kadar
-  `O_CREAT` yok sayılır, kök yalnızca mount noktalarını listeler). `kmem_alloc`: 64 × 512
-  bayt, bit haritalı. Ertelenenler: `/proc/fs` (Aşama 9–10), `/dev/accel` (sürücüsüyle
-  birlikte), `/dev/gfx` (Aşama 14). Hata kodları Linux numaralarıyla (`E_NOENT` 2, ...).
+  stat` vardı; `create, mkdir, unlink, rename` Aşama 9'da TermFS ile eklendi. `kmem_alloc`:
+  64 × 512 bayt, bit haritalı. Ertelenenler: `/dev/accel` (sürücüsüyle birlikte),
+  `/dev/gfx` (Aşama 14). Hata kodları Linux numaralarıyla (`E_NOENT` 2, ...).
   `ls`, `cat`, `echo >`, `cd`, `pwd` şimdilik `apps/demo.c`'deki geçici komut satırında.
 
 #### 2.3.4 TermFS (kendi dosya sistemimiz)
@@ -276,6 +275,15 @@ bu görüntünün flash'a **snapshot** olarak yazılmasıyla sağlanır.
   snapshot ve yarım yazım senaryoları).
 - **İlk açılış dosyaları:** `/etc/rc` (açılış scripti), `/etc/motd` (karşılama
   yazısı), `/home/`, `/home/readme.txt`.
+- **Aşama 9 kararları** (ayrıntı: `docs/TERMFS.md`): Inode = `{tür u16, ayrılmış u16, boyut
+  u32, blok[12] u16}`. Boş klasör girdisi `ad[0] == 0` ile işaretlenir (inode 0 kök olduğu
+  için 0 "boş" anlamına gelemez). Dosyada delik yok: sonun ötesine yazınca aradaki bloklar
+  ayrılıp sıfırlanır. Hard link yok. `rename` hedef varsa `-E_EXIST` döner (üzerine yazmaz);
+  açık dosya silinmez (`-E_BUSY`). `/dev` ve `/proc` TermFS'te boş klasörlerdir, devfs ve
+  procfs üstlerine mount edilir; mount noktaları silinemez/taşınamaz. `readdir` `.` ve `..`
+  girdilerini göstermez. `termfs_check()` (fsck) tutarlılığı denetler; testler her adımda
+  çağırır. Kartta bütün dosya sistemi çağrıları tek kilit (`fs_lock`) içinde çalışır
+  (aygıt dosyalarında okuma/yazma hariç). Görüntü bu aşamada her açılışta formatlanır.
 
 #### 2.3.5 Bellek bütçesi
 | Bölge | Kullanım |
@@ -495,4 +503,4 @@ Zaman daralırsa sırayla atlanabilecekler: snake → ekran koruyucu → `top` �
 MPU koruması → ANSI'nin renk dışı kısımları → `cube`'ün dolu üçgen kısmı
 (tel kafes küp yine yapılır). **Atlanmaması gerekenler:** SVC, VFS, TermFS, editör.
 
-Güncel aşama: **8 kartta ölçüldü, monitör onayı bekliyor** (Aşama 8: VFS + devfs + procfs + `kmem_alloc`; PC testleri PASS 181 kontrol, kartta ktest 13/13 PASS, `cat /proc/tasks` ve `echo on > /dev/led_blue` ST-LINK ölçümüyle çalışıyor, ekran ve LED için kullanıcı onayı bekliyor 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)
+Güncel aşama: **9 yazıldı, PC testleri PASS; kartta denenmedi** (Aşama 9: TermFS RAM'de + VFS'e oluşturma/silme/taşıma; `make test` PASS, test_termfs 62 bin kontrol; bitti ölçütü `make test` olduğu için aşama ölçüt olarak tamam, kart yüklemesi bekliyor 2026-12-02. Aşama 8: kartta ktest 13/13 PASS, komutlar ve mavi LED kullanıcı tarafından doğrulandı 2026-12-02. Aşama 7: PC testleri PASS, kartta ktest 11/11 PASS, konsol monitörde doğrulandı 2026-12-02. Aşama 6: PS/2 klavye bulunamadığı için gerçek klavyeli deneme bekliyor, giriş şimdilik `tools/termkey.py` ile PC'den veriliyor. Aşama 1, 2, 4 ve 5 monitörde doğrulandı; Aşama 5'te kartta ktest 6/6 PASS; Aşama 3 testbench'lerle ve Aşama 4'te gerçek SPI ile tamam, 2026-11-25)

@@ -87,10 +87,9 @@ karakter, `-E_FAULT` geçersiz işaretçi, `-E_INVAL` geçersiz argüman,
 
 ## 5. Bu aşamada olmayanlar
 
-- Dosya oluşturma/silme (`O_CREAT`, `mkdir`, `unlink`, `rename`): Aşama 9
-  (TermFS). `O_CREAT` şimdilik yok sayılır; olmayan dosya `-E_NOENT`.
-- `/` altında gerçek dosya yok; `ls /` yalnızca mount noktalarını gösterir.
-- `/proc/fs` (Aşama 9–10), `/dev/accel` (sürücüsü yazılınca), `/dev/gfx` (Aşama 14).
+- Dosya oluşturma/silme (`O_CREAT`, `mkdir`, `unlink`, `rename`) ve kök
+  dosya sistemi Aşama 9'da TermFS ile geldi: `docs/TERMFS.md`. `/proc/fs` de orada.
+- `/dev/accel` (sürücüsü yazılınca), `/dev/gfx` (Aşama 14).
 - `sys_exit` görevin fd tablosunu sıfırlar; fonksiyonundan dönerek biten
   **ayrıcalıklı** görev (`k_task_exit`) sıfırlamaz, açtığını kendisi kapatmalıdır.
 - VFS kilit kullanmaz: bir görevin tablosuna yalnızca o görev dokunur. Aynı
