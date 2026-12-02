@@ -74,14 +74,13 @@ Adım adım gösterim: [`docs/DEMO.md`](docs/DEMO.md).
 | Çekirdek ve sürücüler | kartta açılışta çalışan `ktest`, 17 test | 17/17 PASS |
 | FPGA kaynakları | Quartus raporu | 2282 / 10320 LE, 29 / 46 M9K, Fmax 76 MHz |
 | Firmware | `arm-none-eabi-size` | ~46 KB kod |
-| Monitörde | kullanıcı gözlemi (her aşamada) | metin, shell, editör, kalıcı dosyalar, panik ekranı, `top`, 59 FPS dönen küp |
+| Monitörde | kullanıcı gözlemi (her aşamada) | metin, shell, editör, kalıcı dosyalar, panik ekranı, `top`, 59 FPS dönen küp, `snake`, ekran koruyucu |
 
 **Bilinen eksikler** (dürüst liste):
 
 - PS/2 yolu simülasyonda ve `ktest` ile sınandı ama **gerçek bir PS/2 klavyeyle
   denenmedi** (klavye bulunamadı); gösterimde tuşlar `termkey.py` ile gönderilir.
 - FPGA tasarımı karta yalnızca geçici (SRAM) yüklenir; kalıcı yükleme kurulmadı.
-- `snake` ve ekran koruyucu PC testlerinden geçti; **kartta ve monitörde henüz denenmedi**.
 - Yapılmayan opsiyonel işler: ivmeölçer (`accel`), `uart_rx`, MPU ile bellek koruması.
 - Grafik 160x120 ve kanal başına 1 bit (8 renk): kenarlar basamaklıdır, dönerken 4
   piksellik adımlarla kayar.

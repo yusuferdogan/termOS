@@ -547,3 +547,15 @@ hepsini denedim oldu, aşama 15 planla uygula
 snake ve ekran koruyucuyu da ekle ama ben fpga dan gucu kesmek zorunda kaldım. USB yi şimdi Blaster a takıyorum işlemci için haber ver ona takarım
 ~~~~
 
+## #087 — 2026-12-02 21:02:08 (oturum 0d869941)
+
+~~~~text
+taktım
+~~~~
+
+## #088 — 2026-12-02 21:06:52 (oturum 0d869941)
+
+~~~~text
+a ve b yi denedim tam olarak dediğin gibi oldu. termkey i de kapattım
+~~~~
+
