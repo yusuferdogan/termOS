@@ -451,3 +451,9 @@ ls
 yanlıs oldu. tum komutlar calıstı sıyah reset de calıstı asama 10 planla uygula
 ~~~~
 
+## #071 — 2026-12-02 14:26:40 (oturum 0d869941)
+
+~~~~text
+kapattım
+~~~~
+

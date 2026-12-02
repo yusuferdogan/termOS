@@ -158,6 +158,10 @@ SysTick kesmeleri kaçtığı için `uptime` her kayıtta ~1–2 s geri kalır.
 `0x080C0000–0x080FFFFF` aralığına yazar; başka bir sektör ya da adres
 istenirse hiçbir yazmaca dokunmadan `-1` döner. Program kodu sektör 0–9'dadır.
 
+**Ölçüm (kartta, 2026-12-02).** Bir kayıt (silme + 48 KB yazma + doğrulama)
+1226 ms ve 1156 ms sürdü. Reset sonrası RAM görüntüsü flash'taki son kayıtla
+bayt bayt aynı çıktı; değişiklik olmayan açılışta flash'a yazılmadı.
+
 **Bilinen sınırlar.**
 - Sıra numarası CRC'ye dahil değil: başlıktaki sıra sözcüğü bozulursa kayıt
   yine geçerli görünür (içerik doğrudur, yalnızca "hangisi yeni" kararı
