@@ -409,3 +409,9 @@ fpga da p53 e bir kablo takmısım ama onun discovery tarafı cıkmıs. ama seni
 baktım
 ~~~~
 
+## #064 — 2026-12-02 13:21:48 (oturum 0d869941)
+
+~~~~text
+monıtorde gordum klavye harflerını
+~~~~
+
