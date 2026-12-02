@@ -24,6 +24,7 @@
 #include "tty.h"
 
 #define KT_NAME_WIDTH   22
+#define GFX_TEST_POLLS  2000u   /* GFX_STATUS sorgusu ~10 us surer: en fazla ~20 ms */
 #define HELPER_STACK    1024
 #define QUEUE_CAP_TEST  4
 #define REGS_LOOPS      20000u
@@ -870,8 +871,18 @@ static int test_gfx(void)
     r_idle = sys_read(fd, &st, 1);
     for (uint32_t i = 0; i < 3 && !seen; i++) {         /* SWAP tam vsync'e denk gelirse yeniden dene */
         r_write = sys_write(fd, frame, sizeof frame);
-        if ((gfx_status() & GFX_ST_SWAP) != 0) {
-            seen = 1;
+        /* Rasterizer once GFX_CLEAR'i cizer (0,4 ms), SWAP'a ondan sonra gelir:
+         * "SWAP bekliyor" biti gorunene ya da her sey bitene kadar sorgula. */
+        for (uint32_t k = 0; k < GFX_TEST_POLLS; k++) {
+            uint8_t now = gfx_status();
+
+            if ((now & GFX_ST_SWAP) != 0) {
+                seen = 1;
+                break;
+            }
+            if (now == 0) {
+                break;
+            }
         }
         t0 = os_uptime_ms();
         r_read = sys_read(fd, &st, 1);

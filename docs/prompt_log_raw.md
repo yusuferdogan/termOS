@@ -517,3 +517,15 @@ tüm testler tamam
 aşama 14 planla uygula
 ~~~~
 
+## #082 — 2026-12-02 16:33:13 (oturum 0d869941)
+
+~~~~text
+blaster a taktım fpga yı yukle sonra dıscovery e takar reset e basarım
+~~~~
+
+## #083 — 2026-12-02 16:35:09 (oturum 0d869941)
+
+~~~~text
+dev/gfx faıl satır 887 yazdı
+~~~~
+
