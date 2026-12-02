@@ -94,6 +94,14 @@ class OpenOcd:
 
     def __init__(self):
         exe = find_tool("openocd")
+        # Baska bir OpenOCD (ornegin acik bir termkey oturumu) zaten calisiyorsa ona
+        # baglanip cikarken onu kapatmayalim: hic baslamadan dur.
+        try:
+            socket.create_connection(("127.0.0.1", TCL_PORT), timeout=0.3).close()
+            sys.exit("HATA: baska bir OpenOCD zaten calisiyor (acik bir termkey.py olabilir). "
+                     "Once onu kapat.")
+        except OSError:
+            pass
         self.proc = subprocess.Popen(
             [exe, "-f", "board/stm32f4discovery.cfg", "-c", "init"],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

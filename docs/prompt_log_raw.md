@@ -379,3 +379,33 @@ onaylıyorum hepsi önerdiğin gibi başla
 taktım yükle
 ~~~~
 
+## #059 — 2026-12-02 13:05:20 (oturum 0d869941)
+
+~~~~text
+şu an ekran sıyah bi tane cursor yanıp sonuyor
+~~~~
+
+## #060 — 2026-12-02 13:09:44 (oturum 0d869941)
+
+~~~~text
+şu an herşey pas en altta da bir satır yazıp Enter'a bas. Komutlatr temizle sure ham onun altında da termos:/$ bursor blınk var
+~~~~
+
+## #061 — 2026-12-02 13:14:22 (oturum 0d869941)
+
+~~~~text
+termkey.py calısmadı ne onun ekranında ne de termOS ekranında yazı göremedim
+~~~~
+
+## #062 — 2026-12-02 13:18:11 (oturum 0d869941)
+
+~~~~text
+fpga da p53 e bir kablo takmısım ama onun discovery tarafı cıkmıs. ama senin verdiğim listede p53 yok
+~~~~
+
+## #063 — 2026-12-02 13:20:15 (oturum 0d869941)
+
+~~~~text
+baktım
+~~~~
+
