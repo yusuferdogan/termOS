@@ -535,3 +535,9 @@ dev/gfx faıl satır 887 yazdı
 titreme var biraz. fps 59
 ~~~~
 
+## #085 — 2026-12-02 16:42:37 (oturum 0d869941)
+
+~~~~text
+hepsini denedim oldu, aşama 15 planla uygula
+~~~~
+

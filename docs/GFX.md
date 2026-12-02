@@ -101,6 +101,7 @@
   olursa olsun ekranın içinde kalır. Her kare tek `write` (GFX_CLEAR + görünen yüz
   başına 2 TRI + SWAP, en fazla 99 bayt), ardından `read` ile vsync beklenir.
   Tuşlar: oklar dönme hızı, `w` tel kafes, `q` / Esc / Ctrl+C çıkış. Üst satırda FPS.
+  Kartta ölçülen: 59 FPS (bu VGA zamanlamasının kare hızı 25 MHz / (800 × 525) = 59,5 Hz).
 - **Panik:** panik ekranı artık önce `GFX_MODE 0` gönderir.
 - **ktest 17:** SWAP gönderir, FPGA'nın "SWAP bekliyor" demesini ve en geç 20 ms içinde
   gerçekleştirmesini bekler. FPGA'da eski tasarım yüklüyse FAIL verir.
@@ -116,6 +117,11 @@ shell komutu. Sürücü sahtedir; FPGA'nın kendisi burada sınanmaz.
 ## 4. Bilinen sınırlar
 
 - Kanal başına 1 bit: 8 renk, gölgelendirme yok.
+- Köşe koordinatları tam sayıdır (160x120 ızgarası) ve her piksel 4x4 büyütülür: kenarlar
+  basamaklıdır, küp dönerken 4 piksellik adımlarla kayar; neredeyse yandan görünen ince
+  yüzler kesik şeritler halinde görünür. Kullanıcı bunu monitörde "biraz titreme" olarak
+  gördü; videodan kare kare incelendi, yırtılma ya da kaybolan kare yok. Azaltmak için alt
+  piksel hassasiyeti (16 bit sabit noktalı koordinat) gerekir; yapılmadı.
 - Mod değişimi anında uygulanır (vsync beklemez): değiştiği karede bir kez yırtılma olabilir.
 - Dolu FIFO'ya gelen komut sessizce atılır; `/dev/gfx` bunu önler ama SPI'ı doğrudan
   kullanan bir kod (yok) dikkat etmelidir.
