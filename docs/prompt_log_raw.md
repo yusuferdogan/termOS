@@ -529,3 +529,9 @@ blaster a taktım fpga yı yukle sonra dıscovery e takar reset e basarım
 dev/gfx faıl satır 887 yazdı
 ~~~~
 
+## #084 — 2026-12-02 16:37:03 (oturum 0d869941)
+
+~~~~text
+titreme var biraz. fps 59
+~~~~
+
