@@ -589,3 +589,9 @@ gücü kesip açtım, termos ekranı geldi reset e de bastım dedıklerın oldu
 YUSUF ERDOĞAN [numara] o dökümanı da hazırla lütfen
 ~~~~
 
+## #094 — 2026-12-03 08:14:15 (oturum 0d869941)
+
+~~~~text
+çok kısa bir sunum olmuş 5 dk lık bir sunum olmalıydı 1 dk da bitiyor bu. Ayrıca benim yazdıklarımı yazmana gerek yok. sen benim yerimde olsaydın prompt engineering açısından bu projeyi naısıl yapardın onları yazabilirsin
+~~~~
+
