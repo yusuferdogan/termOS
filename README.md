@@ -6,7 +6,7 @@ ekran kartıdır. İkisi SPI ile konuşur; sonuç, VGA monitörde 80x30 renkli m
 dosya sistemi, shell, metin editörü ve donanımda rasterleştirilen dönen bir 3B küptür.
 
 "Üretken Yapay Zeka ve Prompt Mühendisliği" dersi ödevidir. **Kodun tamamı Claude Code
-ile yazıldı**; süreç `docs/PROMPT_LOG.md` (27 açıklamalı kayıt) ve `docs/AI_REPORT.md`
+ile yazıldı**; süreç `docs/PROMPT_LOG.md` (28 açıklamalı kayıt) ve `docs/AI_REPORT.md`
 dosyalarında belgelidir.
 
 ![Simülasyondan grafik modu karesi](docs/img/stage14_gfx.png)
