@@ -595,3 +595,9 @@ YUSUF ERDOĞAN [numara] o dökümanı da hazırla lütfen
 çok kısa bir sunum olmuş 5 dk lık bir sunum olmalıydı 1 dk da bitiyor bu. Ayrıca benim yazdıklarımı yazmana gerek yok. sen benim yerimde olsaydın prompt engineering açısından bu projeyi naısıl yapardın onları yazabilirsin
 ~~~~
 
+## #095 — 2026-12-03 08:38:10 (oturum 0d869941)
+
+~~~~text
+iki tane repo açtım 1. git@github.com:yusuferdogan/termOS.git (discovery card kodları) 2. git@github.com:yusuferdogan/fpga-gpu.git (fpga kodları) Bunları pushlar mısın? Bir de ödev pdf'inde Proje/Bağlantı kısmına çevrimiçi bağlantı yok yazmıssın onu da bu repo adreslerı yap
+~~~~
+
