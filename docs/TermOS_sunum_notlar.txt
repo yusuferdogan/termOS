@@ -77,7 +77,7 @@ Dördüncü ilke, yapılmaması gerekenleri açıkça yazmak. Derste gördüğü
 
 Üç kural koydum. Birincisi uydurmaması: bilmediği bir bağlantı numarasını tahmin etmeyecek, bana soracak. İkincisi iddia etmemesi: monitörü göremediği için "çalışıyor" diyemez. Üçüncüsü de belirsizliği saklamaması: emin olmadığı bir şeyi "doğrulanmadı" diye işaretleyecek.
 
-Burada önemli bir nokta var: her yasağın yanına, onun yerine ne yapması gerektiğini de yazdım. Sadece "yapma" demek yetmiyor.
+Burada önemli bir nokta var: her yasağın yanına, onun yerine ne yapması gerektiğini de yazdım. Sadece "yapma" demek yetmiyor. Mesela "pin numarası uydurma" demekle kalmadım, "bilmiyorsan boş bırak ve bana sor" dedim. Yoksa yapay zeka boşluğu doldurmak için makul görünen bir numara uyduruyor.
 
 
 Slayt 10  (~25 sn)
