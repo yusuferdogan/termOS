@@ -613,3 +613,21 @@ Masaüstünde media klasörüne resim ve videolar ekledim; sunumda uygun yerlere
 commit edip pushla
 ~~~~
 
+## #098 — 2026-12-07 10:45:15 (oturum c6d807a4)
+
+~~~~text
+sunumda söyleyeceğim cümleler hangi dosyada
+~~~~
+
+## #099 — 2026-12-07 15:45:13 (oturum 6d7b895a)
+
+~~~~text
+Downloads'da uretken yapay zeka ders kitabı isimli bir md var. ders içeriklerini anlatıyor. o md yi oku; sunum dosyasını o içeriklere göre zenginleştirebilir misin bir bak
+~~~~
+
+## #100 — 2026-12-07 16:07:33 (oturum 6d7b895a)
+
+~~~~text
+commit edip pushla
+~~~~
+

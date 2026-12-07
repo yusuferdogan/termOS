@@ -104,7 +104,7 @@ docs/     tasarım belgeleri, DEMO.md, AI_REPORT.md, PROMPT_LOG.md, prompt_log_r
 | [`docs/PANIC.md`](docs/PANIC.md) | panik ekranı |
 | [`docs/GFX.md`](docs/GFX.md) | grafik modu, rasterizer, `cube` |
 | [`docs/AI_REPORT.md`](docs/AI_REPORT.md) | yapay zeka kullanım raporu |
-| [`docs/TermOS_sunum.pptx`](docs/TermOS_sunum.pptx) | ders sunumu (13 slayt, konuşmacı notlarıyla; kart fotoğrafları ve video) |
+| [`docs/TermOS_sunum.pptx`](docs/TermOS_sunum.pptx) | ders sunumu (14 slayt, konuşmacı notlarıyla; kart fotoğrafları ve video; ders kitabındaki kavramlarla eşleştirildi) |
 
 ## Boyut
 
