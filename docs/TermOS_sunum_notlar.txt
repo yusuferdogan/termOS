@@ -1,0 +1,121 @@
+TermOS sunumu: konuşma metni
+(Her slayt için söylenecekler. Parantez içindeki süreler tahmindir; toplam yaklaşık 5 dakika.)
+
+
+Slayt 1  (~20 sn)
+
+Merhaba, ben Yusuf Erdoğan. Ödevde ikinci seçeneği seçtim, yani bu dönem yapay zekayla geliştirdiğim bir projeyi anlatacağım.
+
+Projenin adı TermOS. İki elektronik karttan oluşan küçük bir bilgisayar. Sağda gördüğünüz fotoğrafı kendi monitörümden çektim.
+
+Bu projede tek satır kodu bile elle yazmadım, kodun tamamını yapay zeka yazdı. O yüzden bugün size asıl ne yaptığımı değil, bunu yapay zekaya nasıl yaptırdığımı anlatmak istiyorum. Yani işin prompt mühendisliği tarafını.
+
+
+Slayt 2  (~20 sn)
+
+Proje üç parçadan oluşuyor. Birinci kart işlemci gibi çalışıyor ve üzerinde bizim yazdırdığımız küçük bir işletim sistemi var. İkinci kart ekran kartı görevini görüyor, yazıyı ve grafiği monitöre o çiziyor. Üçüncü parça da kendi dosya sistemimiz.
+
+Birkaç sayı vereyim: on altı aşama, yaklaşık on üç buçuk bin satır kod, üç farklı programlama dili ve hiç hazır kütüphane yok. Sağdaki dönen küpü de yine monitörden çektim.
+
+
+Slayt 3  (~35 sn; canlı gösterim yaparsan ~1,5 dk)
+
+Sistem açılınca önce kendini test ediyor ve on yedi testin hepsi geçiyor. Komut satırından dosya oluşturup okuyabiliyorum. Karttaki ışığı yakmak için bir dosyaya "on" yazmam yetiyor. Editörde yazdığım bir dosya, kartı resetlesem bile kaybolmuyor. "cube" yazınca dönen üç boyutlu bir küp geliyor, "snake" yazınca da yılan oyunu açılıyor. Ve bunların hepsini yapay zeka yazdı.
+
+  [Kendine not, okuma] Canlı gösterim yaparsan sırayla:
+  1) RESET  2) echo merhaba > not.txt, sonra cat not.txt  3) echo on > /dev/led_blue
+  4) cube (oklarla hız, q çıkış)  5) snake (q çıkış)
+  Hazırlık: FPGA adaptörü takılı, PC'de "python tools/termkey.py" açık.
+  Kart 60 sn boşta kaldıysa ilk tuş yalnızca ekran koruyucuyu kapatır.
+  Süre aşılmasın diye 4. slaytı tek cümleyle, 9., 11. ve 12. slaytları birer cümleyle geç.
+
+
+Slayt 4  (~15 sn; canlı gösterim yaptıysan tek cümleyle geç)
+
+Bunlar kendi masamdan görüntüler. Solda iki kartı görüyorsunuz: STM32 işlemci kartı ve FPGA ekran kartı. Aradaki renkli kablolar ikisini birbirine bağlıyor, sağdaki kablo da monitöre gidiyor.
+
+Ortada komut satırı var, "help" yazınca bütün komutlar renkli olarak listeleniyor. Sağda da yılan oyunu, tamamen metin ekranında çiziliyor.
+
+
+Slayt 5  (~25 sn)
+
+Böyle bir projede akla ilk gelen prompt şu oluyor: "Bana bir işletim sistemi yaz." Ama bu işe yaramıyor, çünkü dört şey eksik.
+
+Birincisi bağlam yok. Yapay zeka hangi kartı, hangi bağlantıyı kullandığımı bilmiyor. İkincisi sınır yok, neyi yapmaması gerektiğini bilmiyor. Üçüncüsü bitiş ölçütü yok, işin ne zaman bittiğini bilmiyor. Dördüncüsü de iş tek seferde test edilemeyecek kadar büyük.
+
+Ben bunun yerine beş ilkeyle çalıştım. Şimdi her birini bir örnekle göstereceğim.
+
+
+Slayt 6  (~25 sn)
+
+Birinci ilke, bağlamı prompt'un içine değil bir dosyaya koymak.
+
+Projedeki bütün kararları tek bir dosyada topladım, biz ona "anayasa" dedik. Yapay zeka her oturuma bu dosyayı okuyarak başlıyor. Böylece her seferinde her şeyi baştan anlatmam gerekmiyor ve farklı günlerde yaptığımız işler birbiriyle tutarlı kalıyor.
+
+Derste gördüğümüz bağlam içi öğrenme tam olarak bu. Model yeniden eğitilmiyor, ağırlıkları hiç değişmiyor. Değişen tek şey, bağlama koyduğum bilgi. Bir nevi açık kitap sınavı gibi düşünebilirsiniz.
+
+
+Slayt 7  (~25 sn)
+
+İkinci ilke, her prompt'u aynı kalıpta yazmak. Bu kalıp dört parçadan oluşuyor: bağlam, görev, kısıt ve kabul ölçütü.
+
+Bunu derste gördüğümüz RACE çerçevesiyle karşılaştırırsak, bağlam ve görev aynen orada var, kısıt da RACE'teki "icra" kısmına denk geliyor. İki farkım var: rol tanımlamadım, çünkü gerek kalmadı. Ama RACE'te olmayan bir şey ekledim, o da kabul ölçütü, yani "bitti" ne demek. Kod yazarken en çok işime yarayan parça bu oldu.
+
+
+Slayt 8  (~25 sn)
+
+Üçüncü ilke, büyük işleri küçük parçalara bölmek. Önce işi planlıyoruz, kodu ondan sonra yazıyoruz.
+
+Bütün projeyi on altı aşamaya böldüm. Her aşamayı tek başına test edebiliyorum ve ne zaman bitmiş sayılacağı en baştan belli.
+
+Her aşamada yapay zekadan önce kod değil, plan istedim. Bu aslında derste gördüğümüz düşünce zincirinin proje boyutundaki hali. Yani "adım adım düşün" diyorum, ama o adımları ben de görüyorum ve onaylıyorum. Onaydan sonra kodu yazıyor, test ediyor ve yaptıklarını günlüğe kaydediyor.
+
+
+Slayt 9  (~20 sn)
+
+Dördüncü ilke, yapılmaması gerekenleri açıkça yazmak. Derste gördüğümüz halüsinasyona karşı aldığım önlem bu.
+
+Üç kural koydum. Birincisi uydurmaması: bilmediği bir bağlantı numarasını tahmin etmeyecek, bana soracak. İkincisi iddia etmemesi: monitörü göremediği için "çalışıyor" diyemez. Üçüncüsü de belirsizliği saklamaması: emin olmadığı bir şeyi "doğrulanmadı" diye işaretleyecek.
+
+Burada önemli bir nokta var: her yasağın yanına, onun yerine ne yapması gerektiğini de yazdım. Sadece "yapma" demek yetmiyor.
+
+
+Slayt 10  (~25 sn)
+
+Beşinci ilke, bence de en önemlisi, doğrulamayı prompt'un içine yazmak. Derste de söylendiği gibi, yapay zekanın yazdığı kod kontrol edilmeden kabul edilmemeli.
+
+Bunun için dört yöntem kullandım. Birincisi, test sonucu kendisi kontrol etsin. İkincisi, yapay zeka koda bilerek bir hata koysun ve testin bu hatayı yakaladığını göstersin. Bunu her yaptığımızda eksik bir test ortaya çıktı. Üçüncüsü, test sonucu koddan farklı bir yoldan hesaplasın. Bu da derste gördüğümüz eğitim ve test verisini ayırma fikrine benziyor. Dördüncüsü de kartta ölçebildiği her şeyi kendisi ölçsün.
+
+
+Slayt 11  (~15 sn)
+
+Sık karşılaştığım durumlar için hazır şablonlarım vardı. Mesela hata ayıklarken belirtiyi, beklediğimi ve gördüğümü yazıyorum ve bir kural ekliyorum: "Asıl nedeni bulmadan yama yapma." Bu da düşünce zincirinin bir türü. İşletim sistemi konusunda yeni olduğum için de her yeni kavramda "önce bana bir örnekle anlat" dedim.
+
+
+Slayt 12  (~25 sn)
+
+Derste sohbet botuyla yapay zeka ajanı arasındaki farkı gördük. Benim kullandığım Claude Code bir ajan ve derste anlatılan dört parçanın hepsi onda var. Beyni dil modeli. Araçları derleyici, simülatör ve kartı programlayan bağlantı. Hafızası anayasa dosyası ve günlük. Çevresi de proje klasörü ve kartlar.
+
+Sağda projeden gerçek bir ReAct döngüsü görüyorsunuz. Yapay zeka önce düşündü, sonra kartın belleğini okudu, beklemediği bir sonuç gördü ve yöntemini değiştirdi. Güvenlik tarafında da derste anlatılan kuralı uyguladım: kritik adımlarda son kararı insan veriyor.
+
+
+Slayt 13  (~20 sn)
+
+Yapay zeka çok hata yaptı. Önemli olan, bu hataları yakalayacak bir düzen kurmaktı.
+
+En büyüğü tam bir halüsinasyon örneğiydi. Ona kartın şeması diye bir belge verdim, meğer benzer isimli başka bir kartınmış. Hiç sorgulamadı ve bağlantıların neredeyse hepsi yanlış çıktı. Kartın fotoğrafını verince sorun çözüldü.
+
+İkinci örnek de şu: bir test, kontrol ettiği özellik kapatıldığında bile geçiyordu. Bunu da bilerek hata koyma adımı sayesinde yakaladık.
+
+
+Slayt 14  (~30 sn)
+
+Son olarak değerlendirme. Yapay zeka büyük bir işi parçalara bölüp tutarlı şekilde yürütmekte, kodu testiyle birlikte yazmakta, hatanın nedenini ölçerek bulmakta ve bana yeni bir konuyu öğretmekte çok iyiydi.
+
+Zorlandığı yer fiziksel dünya oldu. Bazen varsayımlarını kontrol etmeden ilerleyebiliyor.
+
+Peki kimin işine yarar? Kod yazmayı bilmeniz gerekmiyor. Ama ne istediğinizi tarif edebilmeniz ve sonucu kontrol edebilmeniz gerekiyor.
+
+Benim için iyi bir prompt dört şeyden oluşuyor: bağlam, sınır, bitiş ölçütü ve doğrulama. Bunlar yerinde olunca iki haftada, tek başıma, çalışan bir bilgisayar ortaya çıktı.
+
+Teşekkür ederim, sorularınız varsa alabilirim.

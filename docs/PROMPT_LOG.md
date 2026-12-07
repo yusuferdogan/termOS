@@ -297,3 +297,12 @@ ikinci satir
 - **Hatalar ve düzeltmeler:** İlk çizimde etiket genişliği fazla tahmin edildi: 8., 9., 10. ve yeni slaytta etiket başlığın üstüne bindi, ReAct satırları iki satıra taşıp aralıklar düzensizleşti. Görüntüler incelenince etiketler ve ReAct metinleri kısaltıldı, yeni slaytın başlığı "Claude Code bir ajan" yapıldı.
 - **Prompt dersi:** Kaynak dosya verildi ama "zenginleştir"in sınırı (slayt eklenebilir mi, süre korunacak mı) açık bırakıldı; YZ 5 dakika kısıtını önceki kayıtlardan bildiği için tek slayt ekleyip notları dengeledi. "Süre aynı kalsın, en fazla bir slayt ekle" demek bu kararı prompt'a taşırdı.
 - **Durum:** ✅ tamam (süre provası ve sunum modu kullanıcıda)
+
+## [030] 2026-12-07 — Konuşmacı notları ayrı dosyaya, konuşma diliyle
+- **Prompt:** "notları çok okuyamıyorum... notları ppt'den sil ayrı bir txt'ye Slayt n ile her slayt için yaz... notları konuşma türkçesi ile yaz sanki konuşuyormuşsun gibi olsun" (ham kayıt: #101)
+- **Amaç:** Sunarken rahat okunacak, doğal konuşma akışında bir metin.
+- **YZ'nin yaptığı:** `docs/TermOS_sunum_notlar.txt`: her slayt "Slayt n (süre)" başlığıyla; notlar iki noktalı/noktalı virgüllü hatırlatıcı kalıplardan tam cümlelere çevrildi (ör. "Üçüncü ilke: büyük işi böl; önce plan, sonra kod" → "Üçüncü ilke, büyük işleri küçük parçalara bölmek. Önce işi planlıyoruz, kodu ondan sonra yazıyoruz."). İçerik ve sayılar değişmedi; 3. slaytın canlı gösterim adımları "[Kendine not, okuma]" diye ayrıldı. Sunumdaki not sayfaları tamamen kaldırıldı. README güncellendi.
+- **Doğrulama:** Şema denetimi PASS; PowerPoint dosyayı açtı, 14 slayt, not sayfası yok, 4. slaytın otomatik video oynatması duruyor. Konuşma dili metni biraz uzattı; süre **ölçülmedi**, prova kullanıcıda.
+- **Hatalar ve düzeltmeler:** Önceki notlar "okunacak metin" diye yazılmıştı ama hatırlatıcı not kalıbındaydı (iki nokta, noktalı virgül); sesli okumaya uygun olmadığını kullanıcı fark etti.
+- **Prompt dersi:** Örnek cümle vermek (8. slayt) istenen üslubu tek seferde netleştirdi: few-shot'un gündelik bir kullanımı.
+- **Durum:** ✅ tamam (prova kullanıcıda)

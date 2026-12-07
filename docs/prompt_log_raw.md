@@ -631,3 +631,9 @@ Downloads'da uretken yapay zeka ders kitabı isimli bir md var. ders içerikleri
 commit edip pushla
 ~~~~
 
+## #101 — 2026-12-07 19:19:14 (oturum 6d7b895a)
+
+~~~~text
+notları çok okuyamıyorum yaa.. notları ppt'den sil ayrı bir txtiye Slay n ile her slayt için yaz ayrı bir dosya olsun sonra txt yi ve ppt yi github a pushla Bir de notları konuşma türkçesi ile yaz sanki konuşuyor mussun gibi olsun. Mesela 8. slyatta şu yazıyor: üçüncü ilke büyük işi böl, önce plan sonra kod. Bu hatırlatıcı not gibi duruyor şöyle daha konuşma dili gibi: Üçüncü ilke büyük işleri bölmek. Önce işi planla ardından kodu oluştur. gibi
+~~~~
+
