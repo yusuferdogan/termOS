@@ -213,6 +213,10 @@ static void test_misc(void)
     boot();
     CHECK(ex("led yesil on") == 0 && led_state[LED_GREEN] == 1 && cap_len == 0);
     CHECK(ex("led blue on") == 0 && led_state[LED_BLUE] == 1);
+    /* echo "on" ile "\n"i ayri yazar: tek basina gelen satir sonu hata vermemeli */
+    CHECK(ex("echo off > /dev/led_blue") == 0 && led_state[LED_BLUE] == 0 && cap_len == 0);
+    CHECK(ex("echo on > /dev/led_blue") == 0 && led_state[LED_BLUE] == 1 && cap_len == 0);
+    CHECK(ex("echo belki > /dev/led_blue") != 0 && led_state[LED_BLUE] == 1);
     CHECK(ex("led yesil off") == 0 && led_state[LED_GREEN] == 0 && led_state[LED_BLUE] == 1);
     CHECK(ex("led") == 0 && says("yesil: off\n") && says("mavi: on\n") && says("turuncu: off\n")
           && says("kirmizi: off\n"));

@@ -655,3 +655,63 @@ Slayt 9 da şöyle yazmışsın: Burada önemli bir nokta var: her yasağın yan
 evet ekle ve pushla
 ~~~~
 
+## #105 — 2026-12-07 20:59:43 (oturum 6d7b895a)
+
+~~~~text
+5. slaytta sınır yok nryi yapmamalı diyoruz ya mesela bizim OS neuyi yapmıyor
+~~~~
+
+## #106 — 2026-12-07 21:18:02 (oturum 6d7b895a)
+
+~~~~text
+%50 canlı gosterım ıstıyormuş sana gönderdiğim media dosyalarından canlı gösterimi arttırabilir misim
+~~~~
+
+## #107 — 2026-12-07 21:19:30 (oturum 6d7b895a)
+
+~~~~text
+hayır uzaktan sunum yapıyoruz. online her şey
+~~~~
+
+## #108 — 2026-12-07 21:20:43 (oturum 6d7b895a)
+
+~~~~text
+önceden çekmem lazım. Neleri çekeceğim söyle bana
+~~~~
+
+## #109 — 2026-12-07 21:23:27 (oturum 6d7b895a)
+
+~~~~text
+p43 stm de nereye bağlıydı
+~~~~
+
+## #110 — 2026-12-07 21:29:36 (oturum 6d7b895a)
+
+~~~~text
+ya bu komutları sen göndrebilir misin? hem çekip hem de kod yazamıyorum. BEn tek video olarak çeksem sen komutları sıra ile göstersen olur mu
+~~~~
+
+## #111 — 2026-12-07 21:31:29 (oturum 6d7b895a)
+
+~~~~text
+başla, monitörün başındayım
+~~~~
+
+## #112 — 2026-12-07 21:33:55 (oturum 6d7b895a)
+
+~~~~text
+ben çektim göndereceği sana birazdan
+~~~~
+
+## #113 — 2026-12-07 21:38:57 (oturum 6d7b895a)
+
+~~~~text
+media klasörüne koydum videoyu ımg5771
+~~~~
+
+## #114 — 2026-12-07 21:42:20 (oturum 6d7b895a)
+
+~~~~text
+boşwer orayı kes diğerlerini koy vaktim yok
+~~~~
+

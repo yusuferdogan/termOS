@@ -482,7 +482,7 @@ stm32/          Makefile, linker script, startup
 stm32/src/      kernel/ drivers/ (assembly, .S) · tty/ vfs/ fs/ lib/ apps/ (C)
 stm32/include/  kernel_layout.h, stm32f407_regs.inc, assembly fonksiyonlarının C prototipleri
 stm32/tests/    PC'de gcc ile çalışan birim testleri (TermFS, snapshot, VFS, ANSI ayrıştırıcı, satır disiplini, shell, editör, top, cube ve /dev/gfx, snake ve ekran koruyucu)
-tools/          yardımcı scriptler (termkey.py: PC'den tuş gönderme, tfsdump.c: karttan indirilen TermFS görüntüsünü PC'de inceleme, check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
+tools/          yardımcı scriptler (termkey.py: PC'den tuş gönderme, demo_play.py: sunum gösterimini termkey yolundan kendiliğinden oynatır, tfsdump.c: karttan indirilen TermFS görüntüsünü PC'de inceleme, check_pins.py, font2hex.py, make_bootscreen.py, ppm2png.py), fonts/ (font kaynağı ve lisansı)
 README.md       proje özeti, kurulum, doğrulama durumu
 docs/           mimari, DEMO.md, AI_REPORT.md, TOOLCHAIN.md, PIN_CHECKLIST.md, KERNEL.md, VFS.md, TERMFS.md, SHELL.md, EDIT.md, PANIC.md, GFX.md, PROMPT_LOG.md, prompt_log_raw.md, demo notları
 .claude/        hook ayarı (prompt günlüğü otomasyonu)

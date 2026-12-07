@@ -89,11 +89,16 @@ static int dev_read(uint32_t ino, uint32_t off, void *buf, uint32_t n)
     }
 }
 
-/* "on", "off", "1", "0"; sonda satir sonu / bosluk olabilir. 1 / 0, taninmazsa -1. */
+/* "on", "off", "1", "0"; sonda satir sonu / bosluk olabilir. 1 / 0, taninmazsa -1.
+ * Yalnizca satir sonu / bosluk: 2 (bir sey yapma). shell'in echo'su "on" ile "\n"i
+ * ayri yazdigi icin ikinci yazma hata vermemeli. */
 static int parse_on_off(const char *s, uint32_t n)
 {
     while (n > 0 && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' ')) {
         n--;
+    }
+    if (n == 0) {
+        return 2;
     }
     if (n == 2 && s[0] == 'o' && s[1] == 'n') {
         return 1;
@@ -125,9 +130,9 @@ static int dev_write(uint32_t ino, uint32_t off, const void *buf, uint32_t n)
         if (v < 0) {
             return -E_INVAL;
         }
-        if (v) {
+        if (v == 1) {
             led_on(nodes[ino - 1].arg);
-        } else {
+        } else if (v == 0) {
             led_off(nodes[ino - 1].arg);
         }
         return (int)n;
