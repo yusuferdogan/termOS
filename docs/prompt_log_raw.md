@@ -601,3 +601,15 @@ YUSUF ERDOĞAN [numara] o dökümanı da hazırla lütfen
 iki tane repo açtım 1. git@github.com:yusuferdogan/termOS.git (discovery card kodları) 2. git@github.com:yusuferdogan/fpga-gpu.git (fpga kodları) Bunları pushlar mısın? Bir de ödev pdf'inde Proje/Bağlantı kısmına çevrimiçi bağlantı yok yazmıssın onu da bu repo adreslerı yap
 ~~~~
 
+## #096 — 2026-12-07 09:25:26 (oturum c6d807a4)
+
+~~~~text
+Masaüstünde media klasörüne resim ve videolar ekledim; sunumda uygun yerlere onları da ekler misin
+~~~~
+
+## #097 — 2026-12-07 10:38:53 (oturum c6d807a4)
+
+~~~~text
+commit edip pushla
+~~~~
+
